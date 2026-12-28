@@ -43,7 +43,7 @@ function pwView(first){$('out').classList.remove('hidden');
  if(!first)$('pb').onclick=()=>view();
  $('pf').onsubmit=async e=>{e.preventDefault();$('pe').textContent='';if($('p1').value!==$('p2').value){$('pe').textContent='As senhas novas não são iguais.';return}
   try{await api('/api/auth/password',{method:'POST',body:{current:$('p0').value,password:$('p1').value},login:true});load()}catch(er){$('pe').textContent=er.message}}}
-const ACTIONS={admin_login:'Entrada no painel',admin_login_failed:'Tentativa de entrada recusada',admin_password_changed:'Senha da administração trocada',client_created:'Conta criada',client_renew:'Acesso renovado',ai_reply_blocked:'Resposta da IA bloqueada pelo filtro',client_period:'Período de acesso alterado',class_days_set:'Dias de aula definidos',certificate_issued:'Certificado emitido',admin_reset_requested:'Pedido de nova senha (administração)',admin_password_reset:'Senha da administração redefinida por e-mail',client_block:'Conta bloqueada',client_unblock:'Conta desbloqueada',client_logout:'Sessão derrubada',client_reset:'Nova senha gerada',client_edit:'Conta editada',client_deleted:'Conta excluída'};
+const ACTIONS={admin_login:'Entrada no painel',admin_login_failed:'Tentativa de entrada recusada',admin_password_changed:'Senha da administração trocada',client_created:'Conta criada',client_renew:'Acesso renovado',client_period:'Período de acesso alterado',class_days_set:'Dias de aula definidos',certificate_issued:'Certificado emitido',admin_reset_requested:'Pedido de nova senha (administração)',admin_password_reset:'Senha da administração redefinida por e-mail',client_block:'Conta bloqueada',client_unblock:'Conta desbloqueada',client_logout:'Sessão derrubada',client_reset:'Nova senha gerada',client_edit:'Conta editada',client_deleted:'Conta excluída'};
 async function loadAudit(){const el=document.getElementById('audit');if(!el)return;try{const ev=(await api('/api/admin/audit')).events;
  el.innerHTML=ev.length?`<table><thead><tr><th>Quando</th><th>O quê</th><th>Conta</th><th>Detalhe</th></tr></thead><tbody>${ev.map(x=>`<tr${x.action==='admin_login_failed'?' style="color:var(--bad)"':''}><td data-l="Quando">${esc(new Date(x.at).toLocaleString('pt-BR'))}</td><td data-l="O quê">${esc(ACTIONS[x.action]||x.action)}</td><td data-l="Conta">${esc(x.target||'')}</td><td data-l="Detalhe">${esc(x.detail||'')}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">Nada registrado ainda.</p>'}catch{}}
 async function load(){try{USERS=(await api('/api/admin/users')).users}catch{return}$('out').classList.remove('hidden');$('chpw').classList.remove('hidden');view()}
@@ -76,7 +76,7 @@ function view(created){
   <td data-l="Situação">${status(u)}${u.mustChangePwd?'<div class="mut">Ainda não trocou a senha</div>':''}</td>
   <td data-l="Acesso">${u.planFrom?esc(fmt(u.planFrom))+' → ':''}${esc(fmt(u.planUntil))}</td>
   <td data-l="Sessão">${u.session?`${esc(device(u.session.device))} · ${ago(u.session.lastSeen)}`:'<span class="mut">desconectado</span>'}</td>
-  <td data-l="Perfis">${u.kids} · IA hoje: ${u.aiToday}</td>
+  <td data-l="Perfis">${u.kids}</td>
   <td><div class="acts">
    <select data-renew="${esc(u.id)}" aria-label="Renovar plano"><option value="">Renovar (somar dias)…</option><option value="30">+30 dias</option><option value="90">+90 dias</option><option value="365">+365 dias</option></select>
    ${u.session?`<button class="btn ghost" data-a="logout" data-id="${esc(u.id)}">Derrubar sessão</button>`:''}

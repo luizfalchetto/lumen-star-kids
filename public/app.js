@@ -258,7 +258,7 @@ const ACTS = [
   { k: 'spell', ic: '🔤', bg: '#fff1c7', t: 'Monte a palavra', s: 'Toque nas letras', min: 1 },
   { k: 'speak', ic: '🎤', bg: '#dcf7e9', t: 'Fale em inglês', s: 'A Estrelinha escuta' },
   { k: 'story', ic: '📖', bg: '#efe1ff', t: 'Historinha', s: 'Ouça e responda' },
-  { k: 'chat', ic: '⭐', bg: '#ffe1ee', t: 'Conversar com a Estrelinha', s: 'Bate-papo em inglês', min: 1 },
+  { k: 'chat', ic: '⭐', bg: '#ffe1ee', t: 'Conversar com a Estrelinha', s: 'Perguntas e respostas', min: 1 },
 ];
 function rHome() {
   const p = kid(), x = (p.days || {})[sel] || { stars: {} }, ok = (a) => !(a.min && p.age === '4-6');
@@ -358,32 +358,53 @@ function rStoryQ() {
   <div class="opts">${q.options.map((o, k) => `<button class="opt" data-sq="${k}">${esc(o.emoji)}<small>${esc(o.en)}</small></button>`).join('')}</div><div class="cheer" id="cheer" role="status"></div></div>`;
   speak(q.q_en);
 }
+/* Conversa com a Estrelinha: diálogo fixo com as palavras e frases do dia (sem IA). */
+const ASK = [['What is this?', 'O que é isto?'], ['And this one?', 'E este aqui?'], ['Look! What can you see?', 'Olha! O que você vê?'], ['What is it?', 'O que é?'], ['One more! What is this?', 'Mais um! O que é isto?']];
+function chatScript(d) {
+  const L = lessonFor(d), ph = phaseOf(d).n;
+  const base = shuffle(words(d)), items = (ph > 1 && L && L.phrases ? L.phrases.slice(0, 3) : []).concat(base).slice(0, 5);
+  const pool = BANK.flatMap((t) => t.w).concat(base);
+  return items.map((w, i) => {
+    const others = shuffle(pool.filter((o) => o.en !== w.en && o.emoji !== w.emoji)).slice(0, 2);
+    return { w, ask: ASK[i % ASK.length], opts: shuffle([w, ...others]) };
+  });
+}
 function rChat() {
-  const x = Dd(sel); x.chat = x.chat || [];
-  app().innerHTML = `<div class="card">${backBtn()}<h3 style="margin-top:10px">Converse com a Estrelinha</h3><p class="pt">Responda em inglês, falando ou escrevendo. Pode errar, ela ajuda!</p>
-  <div class="chat" id="chatBox">${x.chat.map(msgHTML).join('')}</div>
-  <div class="row" style="margin-top:12px;flex-wrap:nowrap">${hasMic ? `<button class="mic" data-act="micc" aria-label="Falar">${MIC}</button>` : ''}<input type="text" id="chatIn" placeholder="Write in English…" aria-label="Sua resposta" maxlength="200" autocomplete="off"><button class="btn" data-act="${x.chat.length ? 'sendc' : 'startc'}">${x.chat.length ? 'Enviar' : 'Começar'}</button></div></div>`;
+  if (!G) G = { turns: chatScript(sel), i: 0, good: 0, tries: 0, log: [] };
+  if (G.i >= G.turns.length) return finish('chat', G.good >= 4 ? 3 : G.good >= 2 ? 2 : 1, 'Bye bye! See you tomorrow! 👋');
+  const T = G.turns[G.i];
+  const bubble = (en, pt) => `<div class="msg ai"><button class="btn ghost small" data-say="${esc(en)}" aria-label="Ouvir">${PLAY}</button> ${esc(en)}${pt ? `<div class="help">${esc(pt)}</div>` : ''}</div>`;
+  const hello = G.i === 0 ? bubble("Hi! I'm Estrelinha. Let's talk!", 'Oi! Eu sou a Estrelinha. Vamos conversar!') : '';
+  app().innerHTML = `<div class="card">${backBtn()}${progress(G.i, G.turns.length)}<h3 style="margin-top:10px">Converse com a Estrelinha</h3><p class="pt">Responda em inglês: fale no microfone ou toque na figura certa.</p>
+  <div class="chat" id="chatBox">${G.log.join('')}${hello}${bubble(T.ask[0], T.ask[1])}<div class="big-emoji" style="text-align:center">${esc(T.w.emoji)}</div></div>
+  ${hasMic ? `<div class="row" style="justify-content:center;margin-top:10px"><button class="mic" data-act="micc" aria-label="Falar">${MIC}</button></div><p class="pt center" id="heard" style="min-height:24px"></p>` : ''}
+  <div class="opts">${T.opts.map((o, k) => `<button class="opt" data-co="${k}">${esc(o.emoji)}<small>${esc(o.en)}</small></button>`).join('')}</div>
+  <div class="cheer" id="cheer" role="status"></div></div>`;
   const b = $('chatBox'); b.scrollTop = b.scrollHeight;
+  speak((G.i === 0 ? "Hi! I'm Estrelinha. Let's talk! " : '') + T.ask[0]);
 }
-function msgHTML(m) {
-  if (m.role === 'user') return `<div class="msg me">${esc(m.content)}</div>`;
-  const [en, pt] = String(m.content).split(/\n-{3,}\n?/);
-  return `<div class="msg ai"><button class="btn ghost small" data-say="${esc(en)}" aria-label="Ouvir">${PLAY}</button> ${esc(en.trim())}${pt ? `<div class="help">${esc(pt.trim())}</div>` : ''}</div>`;
+function chatAnswer(ok, said) {
+  if (screen !== 'chat' || !G || G.busy) return;
+  const T = G.turns[G.i], c = $('cheer'); G.tries++;
+  const me = `<div class="msg me">${esc(said || T.w.en)}</div>`;
+  if (ok) {
+    G.busy = true; if (G.tries === 1) G.good++; hit(T.w); chime(true);
+    const yes = `Yes! It's ${T.w.en}! 🎉`; c.className = 'cheer ok'; c.textContent = yes; speak(yes);
+    G.log.push(`<div class="msg ai">${esc(T.ask[0])}</div>`, me, `<div class="msg ai">${esc(yes)}</div>`);
+    later(() => { G.i++; G.tries = 0; G.busy = false; rChat(); }, 1700);
+  } else {
+    miss(T.w); chime(false); c.className = 'cheer no';
+    if (G.tries >= 2) { G.busy = true; const tip = `It's ${T.w.en}. Say it with me: ${T.w.en}!`; c.textContent = 'Quase! É “' + T.w.en + '” (' + T.w.pt + ').'; speak(tip); G.log.push(`<div class="msg ai">${esc(T.ask[0])}</div>`, `<div class="msg ai">${esc(tip)}</div>`); later(() => { G.i++; G.tries = 0; G.busy = false; rChat(); }, 2600); }
+    else { c.textContent = 'Quase! Ouça de novo e tente outra vez.'; setTimeout(() => speak(T.ask[0]), 700); }
+  }
+  save();
 }
-let chatBusy = false;
-async function chatTurn(txt) {
-  if (chatBusy) return; chatBusy = true;
-  const k = kid(), d = sel, x = Dd(d);
-  if (txt) x.chat.push({ role: 'user', content: txt.slice(0, 200) });
-  rChat();
-  const box = $('chatBox'), el = document.createElement('div'); el.className = 'msg ai'; el.textContent = '…'; box.appendChild(el); box.scrollTop = box.scrollHeight;
-  try {
-    const j = await api('/api/ai/chat', { method: 'POST', body: { kidId: k.id, day: d, messages: x.chat.slice(-12) } });
-    x.chat.push({ role: 'assistant', content: j.reply, sig: j.sig });
-    if (x.chat.filter((m) => m.role === 'user').length >= 4 && !(x.stars.chat >= 3)) { x.stars.chat = 3; toast('Você ganhou 3 estrelas conversando! ⭐⭐⭐'); }
-    save(k); if (screen === 'chat' && sel === d) { rChat(); speak(j.reply.split(/\n-{3,}/)[0].trim()); }
-  } catch (e) { if (!e.quiet) el.textContent = msgOf(e); }
-  finally { chatBusy = false; }
+function judgeChat(text) {
+  if (screen !== 'chat' || !G) return;
+  const T = G.turns[G.i], h = norm(text || ''), tw = norm(T.w.en).split(' ');
+  if ($('heard')) $('heard').textContent = text ? 'Eu ouvi: “' + text + '”' : '';
+  if (!text) return;
+  chatAnswer(tw.filter((x) => h.split(' ').includes(x)).length / tw.length >= 0.75, text);
 }
 function rParents() {
   if (!parentsOK) {
@@ -441,11 +462,28 @@ function showReset(token) {
     catch (er) { $('rserr').textContent = msgOf(er); }
   };
 }
-async function report(id) {
-  const el = $('rep' + id); el.innerHTML = '<p class="pt">A Estrelinha está analisando…</p>';
-  try { const R = (await api('/api/ai/report', { method: 'POST', body: { kidId: id } })).report;
-    el.innerHTML = `<div class="card" style="margin-top:12px"><p>${esc(R.resumo)}</p><p><b>Reforçar:</b> ${esc((R.reforcar || []).join(' · '))}</p><p><b>Para brincar em casa:</b></p><ul>${(R.em_casa || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`; }
-  catch (e) { if (!e.quiet) el.innerHTML = `<p class="pt">${esc(msgOf(e))}</p>`; }
+/** Relatório para os pais, montado a partir do progresso registrado (sem IA). */
+function report(id) {
+  const el = $('rep' + id), p = KIDS.find((k) => k.id === id); if (!el || !p) return;
+  const days = Object.keys(p.days || {}).map(Number), done = days.filter((d) => isDone(p, d)).sort((a, b) => a - b);
+  const stars = Object.values(p.days || {}).reduce((s, x) => s + Object.values((x && x.stars) || {}).reduce((a, b) => a + (+b || 0), 0), 0);
+  const today = Math.max(1, ...days, 1), th = themeOf(today), ph = phaseOf(today);
+  let streak = 0; for (let d = today; d >= 1 && isDone(p, d); d--) streak++;
+  const games = ['learn', 'listen', 'spell', 'speak', 'story', 'chat'], names = { learn: 'conhecer palavras', listen: 'ouvir e tocar', spell: 'montar palavras', speak: 'falar em inglês', story: 'historinha', chat: 'conversa' };
+  const avg = Object.fromEntries(games.map((g) => { const v = done.map((d) => (p.days[d].stars || {})[g] || 0); return [g, v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0]; }));
+  const weak = games.filter((g) => done.length >= 3 && avg[g] < 2).map((g) => names[g]);
+  const miss = Object.entries(p.missed || {}).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([w]) => w);
+  const L = lessonFor(today), tw = th.w.slice(0, 3).map((w) => w.en);
+  const resumo = done.length
+    ? `${p.name} completou ${done.length} missão${done.length > 1 ? 'ões' : ''} e juntou ${stars} estrelas. ${streak > 1 ? `Está há ${streak} dias seguidos praticando — ótimo ritmo!` : 'Praticar um pouquinho todo dia faz muita diferença.'} Fase atual: ${ph.n} de 5, tema “${th.t}”.`
+    : `${p.name} ainda não completou nenhuma missão. Que tal começar hoje com o tema “${th.t}”? São só uns 10 minutinhos.`;
+  const casa = [
+    `Mostre objetos da casa e pergunte em inglês: “What is this?”. Palavras de hoje: ${tw.join(', ')}.`,
+    miss.length ? `Repitam juntos, em voz alta, as palavras que ${p.name} ainda erra: ${miss.slice(0, 3).join(', ')}.` : `Peça para ${p.name} ensinar a você 3 palavras novas que aprendeu.`,
+    L && L.story ? `Leiam juntos a historinha “${L.story.title}” e façam as vozes dos personagens.` : 'Cantem uma música infantil em inglês juntos.',
+  ];
+  if (weak.length) casa.push(`Dê uma atenção extra a: ${weak.join(', ')} — são as atividades com menos estrelas.`);
+  el.innerHTML = `<div class="card" style="margin-top:12px"><p>${esc(resumo)}</p>${miss.length ? `<p><b>Reforçar:</b> ${esc(miss.join(' · '))}</p>` : ''}<p><b>Para brincar em casa:</b></p><ul>${casa.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
 }
 
 /* ---------- eventos ---------- */
@@ -464,6 +502,8 @@ document.addEventListener('click', async (e) => {
     else { op.classList.add('wrong'); op.disabled = true; if (!G.tried) miss(w); G.tried = true; c.className = 'cheer no'; c.textContent = 'Tente de novo!'; chime(false); setTimeout(() => speak(w.en, 0.7), 400); }
     save(); return;
   }
+  const co = t.closest('[data-co]');
+  if (co && G && screen === 'chat') { const T = G.turns[G.i], o = T.opts[+co.dataset.co], ok = o.en === T.w.en; co.classList.add(ok ? 'right' : 'wrong'); if (!ok) co.disabled = true; chatAnswer(ok, o.en); return; }
   const sq = t.closest('[data-sq]');
   if (sq && G) { const q = G.cur || G.c.questions[G.q], c = $('cheer'); if (+sq.dataset.sq === +q.answer) { sq.classList.add('right'); if (!G.tried) G.score++; c.className = 'cheer ok'; c.textContent = 'Yes!'; chime(true); later(rStoryQ, 1100); } else { sq.classList.add('wrong'); sq.disabled = true; G.tried = true; c.className = 'cheer no'; c.textContent = 'Tente de novo!'; chime(false); } return; }
   const tl = t.closest('[data-tile]');
@@ -503,14 +543,11 @@ document.addEventListener('click', async (e) => {
   else if (act === 'ptstory') document.querySelectorAll('.ptl').forEach((x) => x.classList.toggle('hidden'));
   else if (act === 'storyq') rStoryQ();
   else if (act === 'sayq') speak(G.c.questions[G.q].q_en);
-  else if (act === 'startc') chatTurn(null);
-  else if (act === 'sendc') { const v = $('chatIn').value.trim(); if (v) chatTurn(v); }
-  else if (act === 'micc') micStart(a, (txt) => { if (txt && screen === 'chat') chatTurn(txt); });
+  else if (act === 'micc') micStart(a, (txt) => judgeChat(txt));
   else if (act === 'pok') { if (+$('pq').value === G.sum) { parentsOK = true; rParents(); } else toast('Resposta errada. Peça ajuda a um adulto!'); }
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
-  if (e.target.id === 'chatIn') { const v = e.target.value.trim(); if (v) chatTurn(v); }
   if (e.target.id === 'pq') document.querySelector('[data-act=pok]').click();
 });
 document.addEventListener('change', (e) => {
