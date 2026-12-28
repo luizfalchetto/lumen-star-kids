@@ -5,6 +5,7 @@ import { dayNum } from '../../../../lib/kids.js';
 import { isDone, isClassDay } from '../../../../lib/progress.js';
 import { sendMail, layout, appUrl, mailMissing } from '../../../../lib/mail.js';
 import { themeOf } from '../../../../lib/bank.js';
+import { planState, noticeDue, fmtBR } from '../../../../lib/plan.js';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,7 @@ export async function GET(req) {
 
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const users = await q(`SELECT id, email, name, unsub_token FROM users
-    WHERE role = 'CLIENT' AND active AND reminders AND (plan_until IS NULL OR plan_until > now())
+    WHERE role = 'CLIENT' AND active AND reminders AND (plan_until IS NULL OR plan_until > now()) AND (plan_from IS NULL OR plan_from <= now())
       AND (last_reminder IS DISTINCT FROM $1) ORDER BY id LIMIT 300`, [today]);
   let sent = 0, skipped = 0, failed = 0;
   for (const u of users) {
@@ -44,5 +45,36 @@ export async function GET(req) {
       sent++;
     } catch (e) { failed++; console.error('reminder_failed', u.id, e.message); }
   }
-  return NextResponse.json({ ok: true, today, checked: users.length, sent, skipped, failed });
+  const expiry = await sendExpiryNotices();
+  return NextResponse.json({ ok: true, today, checked: users.length, sent, skipped, failed, expiry });
+}
+
+/**
+ * Avisos de fim de acesso: um e-mail quando faltam 60, 45 e 30 dias (cada um uma vez só).
+ * Vai para todas as famílias ativas, mesmo com o lembrete diário desligado, porque é sobre a assinatura.
+ * Quando a administração renova ou amplia o período, expiry_notice volta a NULL e os avisos recomeçam.
+ */
+async function sendExpiryNotices() {
+  const rows = await q(`SELECT id, email, name, plan_from, plan_until, expiry_notice FROM users
+    WHERE role = 'CLIENT' AND active AND plan_until IS NOT NULL AND plan_until > now() AND plan_until <= now() + interval '61 days'
+      AND (plan_from IS NULL OR plan_from <= now())`);
+  const support = process.env.SUPPORT_CONTACT || '';
+  let sent = 0, failed = 0;
+  for (const u of rows) {
+    const { daysLeft } = planState(u);
+    const due = noticeDue(daysLeft);
+    if (!due || (u.expiry_notice != null && u.expiry_notice <= due)) continue;
+    try {
+      await sendMail(u.email, `Seu acesso ao Lumen Star Kids termina em ${daysLeft} dias`, layout({
+        title: `Faltam ${daysLeft} dias para o fim do acesso`,
+        paragraphs: [`Olá, ${u.name}!`, `O acesso da sua família ao Lumen Star Kids vai até ${fmtBR(u.plan_until)}.`,
+          'Para as crianças continuarem a jornada pelas constelações sem interrupção, fale com a Escola Lumen e renove a assinatura.' + (support ? ` Contato: ${support}.` : ''),
+          'O progresso das crianças fica guardado mesmo depois do vencimento.'],
+        button: { label: 'Abrir o Lumen Star Kids', url: appUrl() },
+      }));
+      await q(`UPDATE users SET expiry_notice = $2 WHERE id = $1`, [u.id, due]);
+      sent++;
+    } catch (e) { failed++; console.error('expiry_notice_failed', u.id, e.message); }
+  }
+  return { checked: rows.length, sent, failed };
 }

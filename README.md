@@ -37,6 +37,8 @@ Depois, no painel do Vercel (vercel.com → projeto lumen-star-kids):
 ## Conteúdo, lembretes, dias de aula e certificados
 - **Conteúdo fixo:** 150 lições (30 temas × 5 fases de 2 meses) em `content/p1..p5.json`, montadas em `public/lessons.json` por `node scripts/build-lessons.js`. Palavras, frases, historinha e perguntas são iguais para todas as crianças; a IA fica só no bate-papo com a Estrelinha e no relatório dos pais.
 - **Lembrete diário (18h):** um e-mail por família com as crianças que ainda não fizeram a missão. Nos dias de aula de cada aluno não há lembrete. A família pode desligar na Área dos pais ou pelo link do e-mail.
+- **Período de acesso:** no painel, cada família tem "Acesso de [data] até [data]" (no cadastro e em "Período de acesso"). Antes do início a família vê a data em que o acesso começa; depois do fim, a tela de acesso vencido. "Renovar" soma dias ao término atual.
+- **Avisos de vencimento:** e-mail (na rotina das 18h) e faixa no app quando faltam 60, 45 e 30 dias — um e-mail de cada, mesmo com o lembrete diário desligado. Ao renovar ou aumentar a data de término, os avisos recomeçam.
 - **Dias de aula:** no painel, em "Alunos e dias de aula", a administração marca os dias da semana de cada aluno.
 - **Esqueci minha senha:** link por e-mail, vale 30 minutos e uma vez só; derruba as sessões abertas.
 - **Certificados em PDF:** um por constelação (mês) concluída e o de formatura no dia 300. A família baixa na Área dos pais quando liberado; a administração pode emitir a qualquer momento.

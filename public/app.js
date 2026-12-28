@@ -35,7 +35,7 @@ async function api(path, opts = {}) {
   if (!r.ok) {
     const code = j.error?.code || 'error';
     if (!opts.noAuthRedirect && (r.status === 401 || code === 'blocked')) { sessionLost(code); throw Object.assign(new Error(code), { quiet: true }); }
-    if (r.status === 402) { ME && (ME.planExpired = true); showExpired(); throw Object.assign(new Error(code), { quiet: true }); }
+    if (r.status === 402) { if (code === 'plan_not_started') { ME && (ME.planNotStarted = true); showNotStarted(); } else { ME && (ME.planExpired = true); showExpired(); } throw Object.assign(new Error(code), { quiet: true }); }
     throw Object.assign(new Error(code), { userMessage: j.error?.message || 'Algo deu errado. Tente de novo.' });
   }
   return j;
@@ -158,6 +158,21 @@ function showExpired() {
   <p class="pt">O progresso das crianças continua guardado. Para renovar, fale com a Escola Lumen${support ? ': <b>' + esc(support) + '</b>' : '.'}</p>
   <button class="btn ghost" data-act="logout">Sair da conta</button></div>`;
 }
+const fmtD = (d) => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+function showNotStarted() {
+  renderHero();
+  const f = ME && ME.user && ME.user.planFrom;
+  $('app').innerHTML = `<div class="card auth center"><div class="big-emoji">🗓️</div><h2>Seu acesso ainda não começou</h2>
+  <p class="pt">O acesso da sua família ao Lumen Star Kids começa em <b>${f ? esc(fmtD(f)) : 'breve'}</b>. Até lá!</p>
+  <button class="btn ghost" data-act="logout">Sair da conta</button></div>`;
+}
+/** Aviso de fim do acesso quando faltam 60 dias ou menos. */
+function planBanner() {
+  if (!ME || ME.daysLeft == null || ME.daysLeft > 60) return '';
+  const d = ME.daysLeft, until = ME.user && ME.user.planUntil ? fmtD(ME.user.planUntil) : '';
+  const txt = d === 0 ? 'O acesso da sua família termina hoje.' : `Faltam ${d} dia${d > 1 ? 's' : ''} para terminar o acesso da sua família${until ? ` (até ${until})` : ''}.`;
+  return `<div class="card" role="status" style="border-color:${d <= 30 ? 'var(--coral)' : 'var(--gold)'}"><b>⏳ ${esc(txt)}</b> <span class="pt">Para continuar a jornada pelas constelações, fale com a Escola Lumen${support ? ': <b>' + esc(support) + '</b>' : ''} e renove a assinatura.</span></div>`;
+}
 function sessionLost(code) {
   if (code === 'no_session' && !ME) return showLogin('');
   flushSaves();
@@ -165,6 +180,7 @@ function sessionLost(code) {
 }
 async function afterLogin(j) {
   ME = j; support = j.support || support;
+  if (j.planNotStarted) return showNotStarted();
   if (j.planExpired) return showExpired();
   if (j.user.mustChangePwd) return showChangePwd(true);
   await loadKids();
@@ -182,7 +198,7 @@ async function loadKids() {
 }
 async function checkSession() {
   if (!ME) return;
-  try { const j = await api('/api/me'); support = j.support || support; } catch {}
+  try { const j = await api('/api/me'); support = j.support || support; ME.daysLeft = j.daysLeft; ME.user = j.user; } catch {}
 }
 setInterval(checkSession, 30e3);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkSession(); else flushSaves(); });
@@ -210,12 +226,13 @@ function go(s) { screen = s; G = null; if (listening && recog) recog.stop(); ren
 function render() {
   renderHero();
   if (!ME) return showLogin('');
+  if (ME.planNotStarted) return showNotStarted();
   if (ME.planExpired) return showExpired();
   if (!kid() && !['parents', 'newprof', 'password'].includes(screen)) screen = 'profiles';
   ({ profiles: rProfiles, home: rHome, learn: rLearn, listen: rListen, spell: rSpell, speak: rSpeak, story: rStory, chat: rChat, parents: rParents, newprof: rNewProf, password: () => showChangePwd(false) })[screen]();
 }
 function rProfiles() {
-  app().innerHTML = `<div class="card"><h2>Quem vai brincar?</h2><div class="prof" style="margin-top:16px">${KIDS.map((p) => `<button class="tile" data-prof="${esc(p.id)}" style="flex-direction:column;justify-content:center"><span style="font-size:60px">${esc(p.avatar)}</span><b>${esc(p.name)}</b><small>${totalStars(p)} estrelas</small></button>`).join('')}
+  app().innerHTML = planBanner() + `<div class="card"><h2>Quem vai brincar?</h2><div class="prof" style="margin-top:16px">${KIDS.map((p) => `<button class="tile" data-prof="${esc(p.id)}" style="flex-direction:column;justify-content:center"><span style="font-size:60px">${esc(p.avatar)}</span><b>${esc(p.name)}</b><small>${totalStars(p)} estrelas</small></button>`).join('')}
   <button class="tile" data-go="newprof" style="flex-direction:column;justify-content:center"><span style="font-size:60px">➕</span><b>Novo perfil</b><small>Para um adulto criar</small></button></div></div>`;
 }
 function rNewProf() {
@@ -240,7 +257,7 @@ function rHome() {
   const st = (n) => '★'.repeat(n || 0) + '☆'.repeat(3 - (n || 0));
   const grad = dayNum() >= 300 ? `<div class="card center" style="border-color:var(--gold)"><div class="big-emoji" style="font-size:80px">🎓⭐</div><h2>Formatura!</h2><p style="font-size:19px">${esc(p.name)} completou os 10 meses do Lumen Star Kids, com <b>${totalStars(p)}</b> estrelas e <b>${Object.keys(p.learned || {}).length}</b> palavras. Parabéns!</p><p class="pt">Dá para continuar revisando qualquer dia da constelação.</p></div>` : '';
   const aula = isClassToday(p) && sel === dayNum() ? `<div class="card" style="border-color:var(--gold)"><b>🎒 Hoje é dia de aula na Escola Lumen!</b> <span class="pt">A missão em casa é opcional hoje — mas a Estrelinha adora companhia.</span></div>` : '';
-  app().innerHTML = grad + aula + `<div class="card"><div class="row" style="justify-content:space-between"><div><h2>Missão do dia ${sel}</h2><p class="pt" style="margin:4px 0 0">Faça as duas primeiras para acender a estrela de hoje. As outras dão estrelas extras!</p></div><button class="btn ghost small" data-act="testsound">🔊 Testar som</button>${isDone(p, sel) ? '<span class="btn blue" style="pointer-events:none">Estrela acesa ⭐</span>' : ''}</div></div>
+  app().innerHTML = planBanner() + grad + aula + `<div class="card"><div class="row" style="justify-content:space-between"><div><h2>Missão do dia ${sel}</h2><p class="pt" style="margin:4px 0 0">Faça as duas primeiras para acender a estrela de hoje. As outras dão estrelas extras!</p></div><button class="btn ghost small" data-act="testsound">🔊 Testar som</button>${isDone(p, sel) ? '<span class="btn blue" style="pointer-events:none">Estrela acesa ⭐</span>' : ''}</div></div>
   <div class="tiles">${ACTS.filter(ok).map((a) => `<button class="tile${a.req ? ' req' : ''}" data-go="${a.k}"><span class="ic" style="background:${a.bg}">${a.ic}</span><span><b>${a.t}</b><small>${a.s}</small><div class="stars3" aria-label="${(x.stars || {})[a.k] || 0} de 3 estrelas">${st((x.stars || {})[a.k])}</div></span></button>`).join('')}</div>`;
 }
 /* Conteúdo fixo (150 lições: 30 temas × 5 fases), revisado e igual para todas as crianças. */
@@ -366,9 +383,9 @@ function rParents() {
     app().innerHTML = `<div class="card auth"><h2>Área dos pais</h2><p class="pt">Para entrar, responda: quanto é ${a} × ${b}?</p><div class="row" style="flex-wrap:nowrap"><input type="number" id="pq" inputmode="numeric" aria-label="Resposta"><button class="btn" data-act="pok">Entrar</button></div><p style="margin-top:14px"><button class="btn ghost small" data-go="${kid() ? 'home' : 'profiles'}">Voltar</button></p></div>`;
     return;
   }
-  const u = ME.user, until = u.planUntil ? new Date(u.planUntil).toLocaleDateString('pt-BR') : 'sem data de término';
+  const u = ME.user, until = u.planUntil ? fmtD(u.planUntil) : 'sem data de término', from = u.planFrom ? fmtD(u.planFrom) : '';
   app().innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Área dos pais</h2><button class="btn ghost small" data-go="${kid() ? 'home' : 'profiles'}">Voltar</button></div>
-  <p><b>${esc(u.name)}</b> · ${esc(u.email)}<br><span class="pt">Plano válido até ${esc(until)}</span></p>
+  <p><b>${esc(u.name)}</b> · ${esc(u.email)}<br><span class="pt">Acesso ${from ? 'de ' + esc(from) + ' ' : ''}até ${esc(until)}${ME.daysLeft != null ? ` · faltam ${ME.daysLeft} dias` : ''}</span></p>
   <p class="pt">A missão diária leva de 10 a 15 minutos. Fique por perto, principalmente na conversa e no microfone.</p>
   <label class="row" style="gap:10px;font-weight:700;margin:6px 0 12px;flex-wrap:nowrap"><input type="checkbox" id="remOn" ${ME.reminders !== false ? 'checked' : ''} style="width:22px;height:22px;flex:none"> Receber lembrete diário por e-mail para praticar com as crianças (não é enviado nos dias de aula)</label>
   <div class="row"><button class="btn ghost small" data-go="password">Trocar senha</button><button class="btn ghost small" data-act="logout">Sair da conta</button></div></div>
