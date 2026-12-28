@@ -6,5 +6,5 @@ export const POST = route(async (req) => {
   await limitIp('login', 10, 15 * 60);
   const u = await checkLogin(b.email, b.password, 'CLIENT');
   const expired = u.plan_until && new Date(u.plan_until).getTime() < Date.now();
-  return startSession(u.id, json({ user: publicUser(u), planExpired: !!expired }));
+  return startSession(u.id, json({ user: publicUser(u), planExpired: !!expired, reminders: u.reminders !== false }));
 });

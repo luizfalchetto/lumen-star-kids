@@ -16,7 +16,7 @@ const REASONS = {
   logout: '',
 };
 
-let BANK = [], PHASES = [];
+let BANK = [], PHASES = [], LESSONS = null;
 let ME = null, KIDS = [], current = null, screen = 'home', sel = null, G = null, parentsOK = false, support = '';
 let listening = false, recog = null, micCb = null, micText = '';
 const saveTimers = {};
@@ -56,7 +56,7 @@ const themeOf = (d) => BANK[(d - 1) % 30];
 const Dd = (d) => { const k = kid(); k.days = k.days || {}; return (k.days[d] = k.days[d] || { stars: {} }); };
 const isDone = (k, d) => { const x = (k.days || {})[d]; return !!(x && x.stars && x.stars.learn && x.stars.listen); };
 const totalStars = (k) => Object.values(k.days || {}).reduce((a, x) => a + Object.values((x && x.stars) || {}).reduce((s, v) => s + v, 0), 0);
-const fromServer = (k) => ({ id: k.id, name: k.name, avatar: k.avatar, age: k.age, rate: k.rate, start: k.start, days: (k.data && k.data.days) || {}, missed: (k.data && k.data.missed) || {}, learned: (k.data && k.data.learned) || {} });
+const fromServer = (k) => ({ id: k.id, name: k.name, avatar: k.avatar, age: k.age, rate: k.rate, start: k.start, classDays: k.classDays || [], days: (k.data && k.data.days) || {}, missed: (k.data && k.data.missed) || {}, learned: (k.data && k.data.learned) || {} });
 
 function save(k) {
   k = k || kid(); if (!k) return;
@@ -71,7 +71,7 @@ function save(k) {
 }
 function flushSaves() { for (const k of KIDS) if (saveTimers[k.id]) { clearTimeout(saveTimers[k.id]); saveTimers[k.id] = null; save(k); } }
 
-function words(d) { const x = (kid().days || {})[d], b = (x && x.c && x.c.bonus) || []; return themeOf(d).w.concat(b.filter((w) => w && w.en && w.emoji).slice(0, 2)); }
+function words(d) { const L = lessonFor(d), b = (L && L.bonus) || []; return themeOf(d).w.concat(b.filter((w) => w && w.en && w.emoji).slice(0, 2)); }
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
 const later = (fn, ms) => { const g = G, s = screen; setTimeout(() => { if (G === g && screen === s) fn(); }, ms); };
@@ -130,6 +130,7 @@ function showLogin(reason) {
   <form id="loginForm"><label class="lb" for="le">E-mail</label><input type="email" id="le" autocomplete="username" required>
   <label class="lb" for="lp">Senha</label><input type="password" id="lp" autocomplete="current-password" required>
   <div class="err" id="lerr" role="alert"></div><button class="btn" type="submit" style="width:100%">Entrar</button></form>
+  <p style="margin-top:12px"><button class="linkbtn" data-act="forgot">Esqueci minha senha</button></p>
   <p class="pt" style="font-size:14px;margin-top:14px">Uma conta pode ficar aberta em um aparelho por vez. Ao entrar aqui, ela sai dos outros aparelhos.</p></div>`;
   $('loginForm').onsubmit = async (e) => {
     e.preventDefault(); const b = e.submitter || $('loginForm').querySelector('button'); b.disabled = true; $('lerr').textContent = '';
@@ -238,18 +239,16 @@ function rHome() {
   const p = kid(), x = (p.days || {})[sel] || { stars: {} }, ok = (a) => !(a.min && p.age === '4-6');
   const st = (n) => '★'.repeat(n || 0) + '☆'.repeat(3 - (n || 0));
   const grad = dayNum() >= 300 ? `<div class="card center" style="border-color:var(--gold)"><div class="big-emoji" style="font-size:80px">🎓⭐</div><h2>Formatura!</h2><p style="font-size:19px">${esc(p.name)} completou os 10 meses do Lumen Star Kids, com <b>${totalStars(p)}</b> estrelas e <b>${Object.keys(p.learned || {}).length}</b> palavras. Parabéns!</p><p class="pt">Dá para continuar revisando qualquer dia da constelação.</p></div>` : '';
-  app().innerHTML = grad + `<div class="card"><div class="row" style="justify-content:space-between"><div><h2>Missão do dia ${sel}</h2><p class="pt" style="margin:4px 0 0">Faça as duas primeiras para acender a estrela de hoje. As outras dão estrelas extras!</p></div><button class="btn ghost small" data-act="testsound">🔊 Testar som</button>${isDone(p, sel) ? '<span class="btn blue" style="pointer-events:none">Estrela acesa ⭐</span>' : ''}</div></div>
+  const aula = isClassToday(p) && sel === dayNum() ? `<div class="card" style="border-color:var(--gold)"><b>🎒 Hoje é dia de aula na Escola Lumen!</b> <span class="pt">A missão em casa é opcional hoje — mas a Estrelinha adora companhia.</span></div>` : '';
+  app().innerHTML = grad + aula + `<div class="card"><div class="row" style="justify-content:space-between"><div><h2>Missão do dia ${sel}</h2><p class="pt" style="margin:4px 0 0">Faça as duas primeiras para acender a estrela de hoje. As outras dão estrelas extras!</p></div><button class="btn ghost small" data-act="testsound">🔊 Testar som</button>${isDone(p, sel) ? '<span class="btn blue" style="pointer-events:none">Estrela acesa ⭐</span>' : ''}</div></div>
   <div class="tiles">${ACTS.filter(ok).map((a) => `<button class="tile${a.req ? ' req' : ''}" data-go="${a.k}"><span class="ic" style="background:${a.bg}">${a.ic}</span><span><b>${a.t}</b><small>${a.s}</small><div class="stars3" aria-label="${(x.stars || {})[a.k] || 0} de 3 estrelas">${st((x.stars || {})[a.k])}</div></span></button>`).join('')}</div>`;
-  if (!x.c) dayExtras(sel).catch(() => {});
 }
-const pendingExtras = {};
-async function dayExtras(d) {
-  const k = kid(), x = Dd(d); if (x.c) return x.c;
-  const key = k.id + ':' + d;
-  if (!pendingExtras[key]) pendingExtras[key] = api('/api/ai/extras', { method: 'POST', body: { kidId: k.id, day: d } })
-    .then((j) => { x.c = j.extras; save(k); return x.c; }).finally(() => delete pendingExtras[key]);
-  return pendingExtras[key];
-}
+/* Conteúdo fixo (150 lições: 30 temas × 5 fases), revisado e igual para todas as crianças. */
+function lessonFor(d) { const ph = phaseOf(d).n, i = (d - 1) % 30; return LESSONS && LESSONS.phases[ph - 1] && LESSONS.phases[ph - 1][i]; }
+async function dayExtras(d) { const x = Dd(d); if (!x.c) { const L = lessonFor(d); if (L) x.c = L; } return x.c || lessonFor(d); }
+const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const wdSP = () => ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[new Date().toLocaleDateString('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short' })]);
+const isClassToday = (k) => (k.classDays || []).includes(wdSP());
 function finish(k, stars, msg) {
   const x = Dd(sel); const was = isDone(kid(), sel); x.stars[k] = Math.max(x.stars[k] || 0, stars); save(); renderHero(); confetti(); chime(true);
   const now = isDone(kid(), sel);
@@ -265,7 +264,7 @@ const progress = (i, n) => `<div class="prog" aria-label="${i} de ${n}"><i style
 const backBtn = () => `<button class="btn ghost small" data-go="home">← Missão</button>`;
 
 function rLearn() {
-  if (!G) { const ex = ((kid().days || {})[sel] || {}).c; const ph = phaseOf(sel).n; G = { i: 0, list: words(sel).concat(ph > 1 && ex && ex.phrases ? ex.phrases.slice(0, 3) : []) }; }
+  if (!G) { const ex = lessonFor(sel); const ph = phaseOf(sel).n; G = { i: 0, list: words(sel).concat(ph > 1 && ex && ex.phrases ? ex.phrases.slice(0, 3) : []) }; }
   const w = G.list[G.i];
   app().innerHTML = `<div class="card center">${backBtn()}${progress(G.i, G.list.length)}
   <div class="big-emoji">${esc(w.emoji)}</div><div class="word">${esc(w.en)}</div><p class="pt" style="font-size:20px;margin:6px 0 14px">${esc(w.pt)}</p>
@@ -297,7 +296,7 @@ function rSpell() {
 }
 function rSpeak() {
   if (!hasMic) { app().innerHTML = `<div class="card center">${backBtn()}<div class="big-emoji">🎤</div><h3>Este navegador não reconhece voz</h3><p class="pt">Use o Chrome (Android ou computador), o Edge ou o Safari atualizado.</p></div>`; return; }
-  if (!G) { const ex = ((kid().days || {})[sel] || {}).c, ph = phaseOf(sel).n; const list = ph === 1 || !ex || !ex.phrases ? shuffle(words(sel)).slice(0, 5) : shuffle(words(sel)).slice(0, 3).concat(ex.phrases.slice(0, 2)); G = { i: 0, list, good: 0, tries: 0 }; }
+  if (!G) { const ex = lessonFor(sel), ph = phaseOf(sel).n; const list = ph === 1 || !ex || !ex.phrases ? shuffle(words(sel)).slice(0, 5) : shuffle(words(sel)).slice(0, 3).concat(ex.phrases.slice(0, 2)); G = { i: 0, list, good: 0, tries: 0 }; }
   if (G.i >= G.list.length) return finish('speak', G.good >= G.list.length - 1 ? 3 : G.good >= G.list.length / 2 ? 2 : 1);
   const w = G.list[G.i];
   app().innerHTML = `<div class="card center">${backBtn()}${progress(G.i, G.list.length)}
@@ -317,7 +316,7 @@ function judgeSpeak(text) {
   save();
 }
 async function rStory() {
-  app().innerHTML = `<div class="card center">${backBtn()}<div class="big-emoji">📖</div><p class="pt">A Estrelinha está escrevendo uma historinha…</p></div>`;
+  app().innerHTML = `<div class="card center">${backBtn()}<div class="big-emoji">📖</div><p class="pt">Abrindo a historinha…</p></div>`;
   let c; try { c = await dayExtras(sel); } catch (e) { if (e.quiet) return; app().innerHTML = `<div class="card center">${backBtn()}<p>${esc(msgOf(e))}</p><button class="btn" data-go="story">Tentar de novo</button></div>`; return; }
   if (!c || !c.story || screen !== 'story') return;
   G = { q: -1, score: 0, c };
@@ -329,7 +328,7 @@ async function rStory() {
 }
 function rStoryQ() {
   const qs = G.c.questions || []; G.q++; if (G.q >= qs.length) return finish('story', G.score === qs.length ? 3 : G.score ? 2 : 1);
-  const q = qs[G.q]; G.tried = false;
+  const q0 = qs[G.q], ord = shuffle(q0.options.map((o, i) => i)); const q = { ...q0, options: ord.map((i) => q0.options[i]), answer: ord.indexOf(q0.answer) }; G.cur = q; G.tried = false;
   app().innerHTML = `<div class="card center">${backBtn()}${progress(G.q, qs.length)}<h3>${esc(q.q_en)}</h3><p class="pt">${esc(q.q_pt)}</p><button class="btn blue small" data-act="sayq">${PLAY} Ouvir</button>
   <div class="opts">${q.options.map((o, k) => `<button class="opt" data-sq="${k}">${esc(o.emoji)}<small>${esc(o.en)}</small></button>`).join('')}</div><div class="cheer" id="cheer" role="status"></div></div>`;
   speak(q.q_en);
@@ -371,15 +370,51 @@ function rParents() {
   app().innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Área dos pais</h2><button class="btn ghost small" data-go="${kid() ? 'home' : 'profiles'}">Voltar</button></div>
   <p><b>${esc(u.name)}</b> · ${esc(u.email)}<br><span class="pt">Plano válido até ${esc(until)}</span></p>
   <p class="pt">A missão diária leva de 10 a 15 minutos. Fique por perto, principalmente na conversa e no microfone.</p>
+  <label class="row" style="gap:10px;font-weight:700;margin:6px 0 12px;flex-wrap:nowrap"><input type="checkbox" id="remOn" ${ME.reminders !== false ? 'checked' : ''} style="width:22px;height:22px;flex:none"> Receber lembrete diário por e-mail para praticar com as crianças (não é enviado nos dias de aula)</label>
   <div class="row"><button class="btn ghost small" data-go="password">Trocar senha</button><button class="btn ghost small" data-act="logout">Sair da conta</button></div></div>
   ${KIDS.map((p) => { const n = Object.keys(p.days || {}).filter((d) => isDone(p, d)).length, ms = Object.entries(p.missed || {}).sort((a, b) => b[1] - a[1]).slice(0, 8);
     return `<div class="card"><h3>${esc(p.avatar)} ${esc(p.name)} <small class="pt">· ${esc(p.age)} anos</small></h3>
     <p>Dia ${dayNum(p)} de 300 · Mês ${Math.floor((dayNum(p) - 1) / 30) + 1} de 10 · <b>${n}</b> dias feitos · <b>${totalStars(p)}</b> estrelas · <b>${Object.keys(p.learned || {}).length}</b> palavras vistas</p>
+    <p><b>Dias de aula na escola:</b> ${(p.classDays || []).length ? p.classDays.map((d) => WD[d]).join(', ') : 'ainda não informados pela escola'}</p>
+    ${certsHTML(p)}
     <p><b>Palavras para reforçar:</b> ${ms.length ? ms.map((m) => esc(m[0])).join(', ') : 'nenhuma por enquanto'}</p>
     <label class="lb" for="r${esc(p.id)}">Velocidade da voz</label><select id="r${esc(p.id)}" data-rate="${esc(p.id)}">${[[0.65, 'Bem devagar'], [0.8, 'Devagar'], [0.95, 'Normal']].map(([r, l]) => `<option value="${r}" ${Math.abs((p.rate || 0.8) - r) < 0.01 ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="lb" for="a${esc(p.id)}">Faixa de idade</label><select id="a${esc(p.id)}" data-age="${esc(p.id)}">${['4-6', '7-9', '10-12'].map((k) => `<option value="${k}" ${p.age === k ? 'selected' : ''}>${k} anos</option>`).join('')}</select>
     <div class="row" style="margin-top:14px"><button class="btn blue small" data-report="${esc(p.id)}">Relatório da Estrelinha</button><button class="btn ghost small" data-del="${esc(p.id)}">Apagar perfil</button></div><div id="rep${esc(p.id)}"></div></div>`; }).join('') || '<div class="card">Nenhum perfil ainda.</div>'}
   <div class="card"><button class="btn" data-go="newprof">Criar novo perfil</button></div>`;
+}
+function certsFor(p) {
+  const t = dayNum(p), out = [];
+  for (let m = 1; m <= 10; m++) { const from = (m - 1) * 30 + 1, to = m * 30; if (t >= to && Object.keys(p.days || {}).some((d) => +d >= from && +d <= to && isDone(p, d))) out.push({ kind: 'month', month: m }); }
+  if (t >= 300) out.push({ kind: 'final', month: 10 });
+  return out;
+}
+function certsHTML(p) {
+  const cs = certsFor(p);
+  return `<p style="margin-bottom:6px"><b>Certificados:</b> ${cs.length ? '' : 'o primeiro é liberado ao completar a constelação 1 (30 dias).'}</p>${cs.length ? `<div class="row" style="margin-bottom:10px">${cs.map((c) => `<a class="btn ghost small" href="/api/certificate?kidId=${encodeURIComponent(p.id)}&kind=${c.kind}&month=${c.month}" target="_blank" rel="noopener">${c.kind === 'final' ? '🎓 Formatura' : '⭐ Constelação ' + c.month}</a>`).join('')}</div>` : ''}`;
+}
+function showForgot() {
+  app().innerHTML = `<div class="card auth"><h2>Esqueci minha senha</h2><p class="pt">Digite o e-mail da sua conta. Vamos enviar um link para você criar uma nova senha.</p>
+  <form id="fgForm"><label class="lb" for="fge">E-mail</label><input type="email" id="fge" autocomplete="username" required>
+  <div class="err" id="fgerr" role="alert"></div><button class="btn" type="submit" style="width:100%">Enviar link</button></form>
+  <p style="margin-top:12px"><button class="linkbtn" data-act="tologin">Voltar para entrar</button></p></div>`;
+  $('fgForm').onsubmit = async (e) => {
+    e.preventDefault(); $('fgerr').textContent = '';
+    try { const j = await api('/api/auth/forgot', { method: 'POST', body: { email: $('fge').value }, noAuthRedirect: true });
+      app().innerHTML = `<div class="card auth center"><div class="big-emoji" style="font-size:80px">📬</div><h2>Confira seu e-mail</h2><p>${esc(j.message)}</p><p class="pt">Não chegou? Olhe a caixa de spam.</p><button class="btn ghost" data-act="tologin">Voltar para entrar</button></div>`; }
+    catch (er) { $('fgerr').textContent = msgOf(er); }
+  };
+}
+function showReset(token) {
+  app().innerHTML = `<div class="card auth"><h2>Criar nova senha</h2><p class="pt">Use 8 caracteres ou mais, com letras e números.</p>
+  <form id="rsForm"><label class="lb" for="rs1">Nova senha</label><input type="password" id="rs1" autocomplete="new-password" required minlength="8">
+  <label class="lb" for="rs2">Repita a nova senha</label><input type="password" id="rs2" autocomplete="new-password" required minlength="8">
+  <div class="err" id="rserr" role="alert"></div><button class="btn" type="submit" style="width:100%">Salvar nova senha</button></form></div>`;
+  $('rsForm').onsubmit = async (e) => {
+    e.preventDefault(); if ($('rs1').value !== $('rs2').value) { $('rserr').textContent = 'As senhas não são iguais.'; return; }
+    try { await api('/api/auth/reset', { method: 'POST', body: { token, password: $('rs1').value }, noAuthRedirect: true }); history.replaceState(null, '', '/'); showLogin('Senha criada! Agora é só entrar com o seu e-mail e a nova senha.'); }
+    catch (er) { $('rserr').textContent = msgOf(er); }
+  };
 }
 async function report(id) {
   const el = $('rep' + id); el.innerHTML = '<p class="pt">A Estrelinha está analisando…</p>';
@@ -405,7 +440,7 @@ document.addEventListener('click', async (e) => {
     save(); return;
   }
   const sq = t.closest('[data-sq]');
-  if (sq && G) { const q = G.c.questions[G.q], c = $('cheer'); if (+sq.dataset.sq === +q.answer) { sq.classList.add('right'); if (!G.tried) G.score++; c.className = 'cheer ok'; c.textContent = 'Yes!'; chime(true); later(rStoryQ, 1100); } else { sq.classList.add('wrong'); sq.disabled = true; G.tried = true; c.className = 'cheer no'; c.textContent = 'Tente de novo!'; chime(false); } return; }
+  if (sq && G) { const q = G.cur || G.c.questions[G.q], c = $('cheer'); if (+sq.dataset.sq === +q.answer) { sq.classList.add('right'); if (!G.tried) G.score++; c.className = 'cheer ok'; c.textContent = 'Yes!'; chime(true); later(rStoryQ, 1100); } else { sq.classList.add('wrong'); sq.disabled = true; G.tried = true; c.className = 'cheer no'; c.textContent = 'Tente de novo!'; chime(false); } return; }
   const tl = t.closest('[data-tile]');
   if (tl && G && screen === 'spell') {
     const w = G.list[G.i], tile = G.tiles[+tl.dataset.tile];
@@ -429,6 +464,8 @@ document.addEventListener('click', async (e) => {
       const k = fromServer(j.kid); KIDS.push(k); current = k.id; try { localStorage.setItem('esk_current', current); } catch {} sel = null; go('home'); }
     catch (er) { a.disabled = false; if (!er.quiet) $('nerr').textContent = msgOf(er); }
   }
+  else if (act === 'forgot') showForgot();
+  else if (act === 'tologin') showLogin('');
   else if (act === 'logout') { flushSaves(); try { await api('/api/auth/logout', { method: 'POST', body: {} }); } catch {} parentsOK = false; showLogin(''); }
   else if (act === 'testsound') { chime(true); soundWarned = false; setTimeout(() => speak('Hello! I am Estrelinha. Can you hear me?'), 400); }
   else if (act === 'sayw' || act === 'sayl' || act === 'says' || act === 'sayk') speak(G.list[G.i].en);
@@ -452,6 +489,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.id === 'pq') document.querySelector('[data-act=pok]').click();
 });
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'remOn') { const on = e.target.checked; api('/api/me/reminders', { method: 'POST', body: { on } }).then(() => { ME.reminders = on; toast(on ? 'Lembretes diários ativados.' : 'Lembretes diários desativados.'); }).catch((er) => { if (!er.quiet) toast(msgOf(er)); }); return; }
   const r = e.target.dataset.rate, ag = e.target.dataset.age;
   if (r) { const k = KIDS.find((p) => p.id === r); k.rate = +e.target.value; save(k); }
   if (ag) { const k = KIDS.find((p) => p.id === ag); k.age = e.target.value; save(k); }
@@ -472,8 +510,10 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
 
 /* ---------- início ---------- */
 (async () => {
-  try { const b = await fetch('/api/bank').then((r) => r.json()); BANK = b.bank; PHASES = b.phases; }
+  try { const [b, l] = await Promise.all([fetch('/api/bank').then((r) => r.json()), fetch('/lessons.json').then((r) => r.json())]); BANK = b.bank; PHASES = b.phases; LESSONS = l; }
   catch { $('app').innerHTML = '<div class="card center"><p>Sem conexão com a internet. Conecte-se e abra o app de novo.</p></div>'; return; }
+  const resetToken = new URLSearchParams(location.search).get('reset');
+  if (resetToken) { renderHero(); return showReset(resetToken); }
   try { const j = await api('/api/me'); await afterLogin(j); }
   catch (e) { if (!e.quiet) showLogin(''); }
 })();

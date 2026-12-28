@@ -29,6 +29,8 @@ const securityHeaders = [
 
 export default {
   poweredByHeader: false,
+  serverExternalPackages: ['pdfkit'],
+  outputFileTracingIncludes: { '/api/certificate': ['./node_modules/pdfkit/js/data/**'] },
   async rewrites() {
     return { beforeFiles: [{ source: '/', destination: '/index.html' }, { source: '/admin', destination: '/admin.html' }, { source: '/privacidade', destination: '/privacidade.html' }, { source: '/termos', destination: '/termos.html' }] };
   },

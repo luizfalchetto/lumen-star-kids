@@ -28,8 +28,18 @@ Depois, no painel do Vercel (vercel.com → projeto lumen-star-kids):
    - `ADMIN_INITIAL_PASSWORD` — senha provisória do primeiro acesso (marque como *Sensitive*); a troca é obrigatória no primeiro login
    - `ANTHROPIC_API_KEY` — chave criada em console.anthropic.com (marque como *Sensitive*)
    - `SUPPORT_CONTACT` — ex.: `WhatsApp (22) 9xxxx-xxxx`
+   - **E-mail (lembretes e "Esqueci minha senha")**, com o Gmail da escola: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` = o endereço do Gmail, `SMTP_PASS` = uma *senha de app* (myaccount.google.com/apppasswords, exige verificação em duas etapas), `MAIL_FROM` = `Escola Lumen <endereço do gmail>`
+   - `APP_URL` — `https://lumen-star-kids.vercel.app`
+   - `CRON_SECRET` — senha longa e aleatória (Sensitive); o Vercel usa para disparar o lembrete diário às 18h
 3. **Deployments → ⋯ no último → Redeploy.** As tabelas do banco são criadas sozinhas.
 4. Abra `https://SEU-DOMINIO/admin`, entre com o ADMIN_EMAIL e a senha provisória, crie a senha definitiva e cadastre o primeiro cliente.
+
+## Conteúdo, lembretes, dias de aula e certificados
+- **Conteúdo fixo:** 150 lições (30 temas × 5 fases de 2 meses) em `content/p1..p5.json`, montadas em `public/lessons.json` por `node scripts/build-lessons.js`. Palavras, frases, historinha e perguntas são iguais para todas as crianças; a IA fica só no bate-papo com a Estrelinha e no relatório dos pais.
+- **Lembrete diário (18h):** um e-mail por família com as crianças que ainda não fizeram a missão. Nos dias de aula de cada aluno não há lembrete. A família pode desligar na Área dos pais ou pelo link do e-mail.
+- **Dias de aula:** no painel, em "Alunos e dias de aula", a administração marca os dias da semana de cada aluno.
+- **Esqueci minha senha:** link por e-mail, vale 30 minutos e uma vez só; derruba as sessões abertas.
+- **Certificados em PDF:** um por constelação (mês) concluída e o de formatura no dia 300. A família baixa na Área dos pais quando liberado; a administração pode emitir a qualquer momento.
 
 ## Como funciona a venda
 - No /admin você cria a conta (nome, e-mail, plano de 7/30/90/365 dias). Aparece uma **senha provisória** e um botão **Copiar mensagem** pronto para mandar no WhatsApp.
