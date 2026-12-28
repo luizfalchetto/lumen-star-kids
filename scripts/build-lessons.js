@@ -1,4 +1,4 @@
-// Monta public/lessons.json a partir de content/p1..p5.json (30 temas × 5 fases = 150 lições).
+// Monta content/lessons.json (entregue só a famílias logadas por /api/lessons) a partir de content/p1..p5.json (30 temas × 5 fases = 150 lições).
 // Uso: node scripts/build-lessons.js
 import fs from 'node:fs';
 import { BANK } from '../lib/bank.js';
@@ -19,5 +19,5 @@ for (let p = 1; p <= 5; p++) {
     };
   }));
 }
-fs.writeFileSync(new URL('../public/lessons.json', import.meta.url), JSON.stringify({ version: 1, phases }));
+fs.writeFileSync(new URL('../content/lessons.json', import.meta.url), JSON.stringify({ version: 1, phases }));
 console.log('lessons.json: 150 lições');

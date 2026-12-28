@@ -187,6 +187,7 @@ async function afterLogin(j) {
   await loadKids();
 }
 async function loadKids() {
+  if (!LESSONS) LESSONS = await api('/api/lessons');
   const j = await api('/api/kids');
   KIDS = j.kids.map((k) => {
     const x = fromServer(k);
@@ -377,8 +378,8 @@ async function chatTurn(txt) {
   rChat();
   const box = $('chatBox'), el = document.createElement('div'); el.className = 'msg ai'; el.textContent = '…'; box.appendChild(el); box.scrollTop = box.scrollHeight;
   try {
-    const j = await api('/api/ai/chat', { method: 'POST', body: { kidId: k.id, day: d, messages: x.chat } });
-    x.chat.push({ role: 'assistant', content: j.reply });
+    const j = await api('/api/ai/chat', { method: 'POST', body: { kidId: k.id, day: d, messages: x.chat.slice(-12) } });
+    x.chat.push({ role: 'assistant', content: j.reply, sig: j.sig });
     if (x.chat.filter((m) => m.role === 'user').length >= 4 && !(x.stars.chat >= 3)) { x.stars.chat = 3; toast('Você ganhou 3 estrelas conversando! ⭐⭐⭐'); }
     save(k); if (screen === 'chat' && sel === d) { rChat(); speak(j.reply.split(/\n-{3,}/)[0].trim()); }
   } catch (e) { if (!e.quiet) el.textContent = msgOf(e); }
@@ -534,7 +535,7 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
 
 /* ---------- início ---------- */
 (async () => {
-  try { const [b, l] = await Promise.all([fetch('/api/bank').then((r) => r.json()), fetch('/lessons.json').then((r) => r.json())]); BANK = b.bank; PHASES = b.phases; LESSONS = l; }
+  try { const b = await fetch('/api/bank').then((r) => r.json()); BANK = b.bank; PHASES = b.phases; }
   catch { $('app').innerHTML = '<div class="card center"><p>Sem conexão com a internet. Conecte-se e abra o app de novo.</p></div>'; return; }
   const resetToken = new URLSearchParams(location.search).get('reset');
   if (resetToken) { renderHero(); return showReset(resetToken); }

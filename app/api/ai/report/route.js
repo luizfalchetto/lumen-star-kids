@@ -1,7 +1,7 @@
 import { route, readJson, requireUser, json } from '../../../../lib/auth.js';
 import { ownKid, dayNum } from '../../../../lib/kids.js';
 import { limitIp } from '../../../../lib/security.js';
-import { useQuota, claude, parseJson, AGES, clean } from '../../../../lib/ai.js';
+import { useQuota, claude, parseJson, AGES, clean, redactPersonal } from '../../../../lib/ai.js';
 
 export const maxDuration = 60;
 
@@ -26,5 +26,7 @@ JSON: {"resumo":"2-3 frases encorajadoras e honestas","reforcar":["2-3 itens"],"
     maxTokens: 700,
   });
   await counted();
-  return json({ report: parseJson(text) });
+  // Relatório para os pais: sem links, e-mails, telefones ou HTML vindos da IA.
+  const report = JSON.parse(JSON.stringify(parseJson(text), (_, v) => (typeof v === 'string' ? redactPersonal(v).replace(/<[^>]*>/g, '').slice(0, 1500) : v)));
+  return json({ report });
 });

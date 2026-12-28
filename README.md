@@ -71,4 +71,6 @@ Publicado no Vercel a partir do GitHub (branch main): cada envio para o main ger
 - **Cabeçalhos:** Content-Security-Policy restritiva, HSTS, X-Frame-Options DENY, COOP/CORP, Permissions-Policy; painel e API fora dos buscadores.
 - **Isolamento:** cada família só acessa os próprios perfis; o painel exige administrador com senha já trocada.
 - **Auditoria:** entradas no painel, tentativas recusadas e ações nas contas ficam registradas (painel → "Atividade e segurança"). IPs guardados só como hash.
+- **Conteúdo protegido:** as 300 aulas não ficam em arquivo público; só saem por `/api/lessons` para famílias logadas e com acesso ativo. O `robots.txt` bloqueia robôs de IA (GPTBot, ClaudeBot, CCBot, Google-Extended, PerplexityBot, Bytespider e outros).
+- **Estrelinha (IA) blindada:** respostas assinadas no servidor (histórico forjado é descartado, contra "prompt injection"); telefone, e-mail, links e @perfis que a criança digitar são apagados antes de chegar à IA; toda resposta passa por filtro de palavras impróprias, links e números antes de chegar à criança (se bloqueada, vai uma resposta segura e fica registrado na auditoria como `ai_reply_blocked`).
 - **Dependências:** Next.js e React em versões corrigidas; `postcss` fixado (`npm audit`: 0 vulnerabilidades).
