@@ -40,3 +40,6 @@ Depois, no painel do Vercel (vercel.com → projeto lumen-star-kids):
 
 ## Rodar localmente
 Copie `.env.example` para `.env.local`, preencha `DATABASE_URL` (qualquer Postgres) e rode `npm install && npm run dev`.
+
+---
+Publicado no Vercel a partir do GitHub (branch main): cada envio para o main gera uma nova versão no ar.
