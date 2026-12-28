@@ -1,6 +1,7 @@
 import { route, readJson, requireUser, json } from '../../../../lib/auth.js';
 import { ownKid, dayNum } from '../../../../lib/kids.js';
 import { themeOf } from '../../../../lib/bank.js';
+import { limitIp } from '../../../../lib/security.js';
 import { useQuota, claude, AGES, SAFE } from '../../../../lib/ai.js';
 
 export const maxDuration = 60;
@@ -8,6 +9,7 @@ export const maxDuration = 60;
 export const POST = route(async (req) => {
   const u = await requireUser();
   const b = await readJson(req);
+  await limitIp('ai', 80, 3600, 'Muitos pedidos à Estrelinha. Espere um pouco e tente de novo.');
   const k = await ownKid(u, b.kidId);
   const d = Math.max(1, Math.min(dayNum(k), Number(b.day) || 1));
   const th = themeOf(d);

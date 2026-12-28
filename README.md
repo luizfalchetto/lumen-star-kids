@@ -45,3 +45,17 @@ Copie `.env.example` para `.env.local`, preencha `DATABASE_URL` (qualquer Postgr
 
 ---
 Publicado no Vercel a partir do GitHub (branch main): cada envio para o main gera uma nova versão no ar.
+
+## Segurança
+
+- **Senhas:** guardadas só como hash bcrypt. Mínimo de 8 caracteres para famílias e 10 para a administração, com letras e números; senhas comuns, repetitivas ou que contenham o e-mail são recusadas.
+- **Primeiro acesso:** senha provisória obrigatoriamente trocada (famílias e administração). Ao trocar a senha, o token da sessão é renovado.
+- **Sessão única por conta:** entrar em outro aparelho derruba o anterior. Sessão da administração expira em 12 h; das famílias, em 30 dias.
+- **Cookie de sessão:** `__Host-`, HttpOnly, Secure, SameSite=Strict.
+- **Força bruta:** bloqueio da conta por 15 min após 5 senhas erradas + limite por IP (10 logins/15 min para famílias, 5 para a administração).
+- **Limites de uso:** IA por conta/dia e por IP/hora; criação de perfis e salvamentos limitados por conta.
+- **Requisições:** só JSON do próprio site (Origin e Sec-Fetch-Site contra CSRF); corpo limitado a 512 KB; SQL sempre parametrizado; texto de usuário/IA sempre escapado.
+- **Cabeçalhos:** Content-Security-Policy restritiva, HSTS, X-Frame-Options DENY, COOP/CORP, Permissions-Policy; painel e API fora dos buscadores.
+- **Isolamento:** cada família só acessa os próprios perfis; o painel exige administrador com senha já trocada.
+- **Auditoria:** entradas no painel, tentativas recusadas e ações nas contas ficam registradas (painel → "Atividade e segurança"). IPs guardados só como hash.
+- **Dependências:** Next.js e React em versões corrigidas; `postcss` fixado (`npm audit`: 0 vulnerabilidades).

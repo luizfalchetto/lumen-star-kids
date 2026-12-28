@@ -1,12 +1,13 @@
 import { route, readJson, json, tempPassword, hashPassword } from '../../../../../lib/auth.js';
 import { q, one } from '../../../../../lib/db.js';
+import { audit } from '../../../../../lib/security.js';
 import { adminUser, LIST_SQL, addDays, requireAdmin } from '../../../../../lib/admin.js';
 
 const notFound = () => { throw Object.assign(new Error('not_found'), { status: 404, userMessage: 'Conta não encontrada.' }); };
 const kick = (id, why) => q(`UPDATE sessions SET revoked_at = now(), revoke_reason = $2 WHERE user_id = $1 AND revoked_at IS NULL`, [id, why]);
 
 export const PATCH = route(async (req, { params }) => {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const { id } = await params;
   const u = await one(`SELECT * FROM users WHERE id = $1 AND role = 'CLIENT'`, [id]);
   if (!u) notFound();
@@ -38,14 +39,16 @@ export const PATCH = route(async (req, { params }) => {
     default:
       throw Object.assign(new Error('bad_action'), { status: 400 });
   }
+  await audit(admin.id, 'client_' + b.action, u.email, b.action === 'renew' ? `${b.days} dias` : null);
   const row = await one(`${LIST_SQL} AND u.id = $1`, [id]);
   return json({ user: adminUser(row), tempPassword: tempPw });
 });
 
 export const DELETE = route(async (req, { params }) => {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const { id } = await params;
-  const r = await q(`DELETE FROM users WHERE id = $1 AND role = 'CLIENT' RETURNING id`, [id]);
+  const r = await q(`DELETE FROM users WHERE id = $1 AND role = 'CLIENT' RETURNING id, email`, [id]);
   if (!r.length) notFound();
+  await audit(admin.id, 'client_deleted', r[0].email);
   return json({ ok: true });
 });

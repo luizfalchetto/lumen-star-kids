@@ -1,5 +1,6 @@
 import { route, readJson, requireUser, json } from '../../../../lib/auth.js';
 import { q, one } from '../../../../lib/db.js';
+import { rateLimit } from '../../../../lib/security.js';
 import { AGES_OK, ownKid, publicKid } from '../../../../lib/kids.js';
 
 const MAX_DATA = 400_000;
@@ -7,6 +8,7 @@ const MAX_DATA = 400_000;
 export const PUT = route(async (req, { params }) => {
   const u = await requireUser();
   const { id } = await params;
+  await rateLimit(`kid_save:${u.id}`, 240, 300);
   const k = await ownKid(u, id);
   const b = await readJson(req);
   const data = b.data && typeof b.data === 'object' ? b.data : k.data;

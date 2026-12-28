@@ -1,5 +1,6 @@
 import { route, readJson, json, newId, tempPassword, hashPassword, validEmail } from '../../../../lib/auth.js';
 import { q, one } from '../../../../lib/db.js';
+import { audit } from '../../../../lib/security.js';
 import { adminUser, LIST_SQL, addDays, requireAdmin } from '../../../../lib/admin.js';
 
 export const GET = route(async () => {
@@ -9,7 +10,7 @@ export const GET = route(async () => {
 });
 
 export const POST = route(async (req) => {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const b = await readJson(req);
   const email = String(b.email || '').trim().toLowerCase();
   const name = String(b.name || '').trim().slice(0, 80);
@@ -21,6 +22,7 @@ export const POST = route(async (req) => {
   const id = newId();
   await q(`INSERT INTO users (id, email, name, password_hash, role, plan_until, notes) VALUES ($1,$2,$3,$4,'CLIENT',$5,$6)`,
     [id, email, name, await hashPassword(pw), addDays(null, days), String(b.notes || '').slice(0, 300) || null]);
+  await audit(admin.id, 'client_created', email, `${days} dias`);
   const row = await one(`${LIST_SQL} AND u.id = $1`, [id]);
   return json({ user: adminUser(row), tempPassword: pw }, 201);
 });

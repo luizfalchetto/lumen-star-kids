@@ -1,5 +1,5 @@
 // Lumen Star Kids — service worker: guarda a "casca" do app para abrir rápido; dados e IA sempre vêm da internet.
-const CACHE = 'lumen-v3';
+const CACHE = 'lumen-v4';
 const SHELL = ['/', '/index.html', '/app.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

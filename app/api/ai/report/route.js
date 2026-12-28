@@ -1,5 +1,6 @@
 import { route, readJson, requireUser, json } from '../../../../lib/auth.js';
 import { ownKid, dayNum } from '../../../../lib/kids.js';
+import { limitIp } from '../../../../lib/security.js';
 import { useQuota, claude, parseJson, AGES, clean } from '../../../../lib/ai.js';
 
 export const maxDuration = 60;
@@ -7,6 +8,7 @@ export const maxDuration = 60;
 export const POST = route(async (req) => {
   const u = await requireUser();
   const b = await readJson(req);
+  await limitIp('ai', 80, 3600, 'Muitos pedidos à Estrelinha. Espere um pouco e tente de novo.');
   const k = await ownKid(u, b.kidId);
   const counted = await useQuota(u);
   const data = k.data || {};
