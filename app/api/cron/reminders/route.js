@@ -76,5 +76,21 @@ async function sendExpiryNotices() {
       sent++;
     } catch (e) { failed++; console.error('expiry_notice_failed', u.id, e.message); }
   }
-  return { checked: rows.length, sent, failed };
+  // Acesso encerrado (venceu nos últimos 7 dias e ainda não foi avisado): expiry_notice = 0.
+  const ended = await q(`SELECT id, email, name, plan_until FROM users
+    WHERE role = 'CLIENT' AND active AND plan_until IS NOT NULL AND plan_until <= now() AND plan_until > now() - interval '7 days'
+      AND (expiry_notice IS NULL OR expiry_notice <> 0)`);
+  let endedSent = 0;
+  for (const u of ended) {
+    try {
+      await sendMail(u.email, 'O acesso ao Lumen Star Kids foi encerrado', layout({
+        title: 'O acesso da sua família terminou',
+        paragraphs: [`Olá, ${u.name}!`, `O período de acesso ao Lumen Star Kids terminou em ${fmtBR(u.plan_until)} e o app foi bloqueado.`,
+          'O progresso das crianças continua guardado e volta assim que a assinatura for renovada com a Escola Lumen.' + (support ? ` Contato: ${support}.` : '')],
+      }));
+      await q(`UPDATE users SET expiry_notice = 0 WHERE id = $1`, [u.id]);
+      endedSent++;
+    } catch (e) { failed++; console.error('ended_notice_failed', u.id, e.message); }
+  }
+  return { checked: rows.length, sent, ended: endedSent, failed };
 }

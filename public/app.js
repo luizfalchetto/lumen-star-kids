@@ -152,10 +152,11 @@ function showChangePwd(first) {
     catch (er) { if (!er.quiet) $('perr').textContent = msgOf(er); }
   };
 }
+function stopAll() { try { speechSynthesis.cancel(); } catch {} try { window.__rec && window.__rec.abort(); } catch {} }
 function showExpired() {
   renderHero();
-  $('app').innerHTML = `<div class="card auth center"><div class="big-emoji">⏳</div><h2>Seu plano terminou</h2>
-  <p class="pt">O progresso das crianças continua guardado. Para renovar, fale com a Escola Lumen${support ? ': <b>' + esc(support) + '</b>' : '.'}</p>
+  $('app').innerHTML = `<div class="card auth center"><div class="big-emoji">⏳</div><h2>O acesso da sua família terminou</h2>
+  <p class="pt">${ME && ME.user && ME.user.planUntil ? 'O período foi até ' + esc(fmtD(ME.user.planUntil)) + '. ' : ''}O progresso das crianças continua guardado e volta assim que a assinatura for renovada. Para renovar, fale com a Escola Lumen${support ? ': <b>' + esc(support) + '</b>' : '.'}</p>
   <button class="btn ghost" data-act="logout">Sair da conta</button></div>`;
 }
 const fmtD = (d) => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
@@ -198,9 +199,15 @@ async function loadKids() {
 }
 async function checkSession() {
   if (!ME) return;
-  try { const j = await api('/api/me'); support = j.support || support; ME.daysLeft = j.daysLeft; ME.user = j.user; } catch {}
+  try {
+    const j = await api('/api/me'); support = j.support || support; ME.daysLeft = j.daysLeft; ME.user = j.user;
+    // Acesso encerrado ou ainda não iniciado: interrompe na hora, mesmo com o app aberto.
+    if (j.planExpired && !ME.planExpired) { ME.planExpired = true; stopAll(); showExpired(); }
+    else if (j.planNotStarted && !ME.planNotStarted) { ME.planNotStarted = true; stopAll(); showNotStarted(); }
+  } catch {}
 }
 setInterval(checkSession, 30e3);
+window.addEventListener('online', checkSession);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkSession(); else flushSaves(); });
 window.addEventListener('pagehide', flushSaves);
 
