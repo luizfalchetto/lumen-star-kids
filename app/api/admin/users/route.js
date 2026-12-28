@@ -1,15 +1,15 @@
-import { route, readJson, requireUser, json, newId, tempPassword, hashPassword, validEmail } from '../../../../lib/auth.js';
+import { route, readJson, json, newId, tempPassword, hashPassword, validEmail } from '../../../../lib/auth.js';
 import { q, one } from '../../../../lib/db.js';
-import { adminUser, LIST_SQL, addDays } from '../../../../lib/admin.js';
+import { adminUser, LIST_SQL, addDays, requireAdmin } from '../../../../lib/admin.js';
 
 export const GET = route(async () => {
-  await requireUser('ADMIN');
+  await requireAdmin();
   const rows = await q(`${LIST_SQL} ORDER BY u.created_at DESC`);
   return json({ users: rows.map(adminUser) });
 });
 
 export const POST = route(async (req) => {
-  await requireUser('ADMIN');
+  await requireAdmin();
   const b = await readJson(req);
   const email = String(b.email || '').trim().toLowerCase();
   const name = String(b.name || '').trim().slice(0, 80);

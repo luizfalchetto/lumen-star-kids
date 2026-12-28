@@ -1,4 +1,6 @@
-# Lumen Star Kids — Stella Maris Technology
+# Lumen Star Kids — Escola Lumen
+
+Desenvolvido por Stella Maris Technology.
 
 Programa de inglês de 10 meses (300 dias, uma constelação por mês) para crianças de 4 a 12 anos, instalável no celular e no PC (PWA), com:
 - contas cadastradas por você no painel **/admin** (validade do plano, bloquear, renovar, nova senha, excluir);
@@ -22,12 +24,12 @@ Depois, no painel do Vercel (vercel.com → projeto lumen-star-kids):
 
 1. **Storage → Create Database → Neon (Postgres) → plano Free → Connect** ao projeto (todas as environments). Isso cria `DATABASE_URL` e `DATABASE_URL_UNPOOLED` sozinho.
 2. **Settings → Environment Variables**, adicione (Production e Preview):
-   - `ADMIN_EMAIL` — seu e-mail de administrador
-   - `ADMIN_PASSWORD` — senha forte com 10+ caracteres (marque como *Sensitive*)
+   - `ADMIN_EMAIL` — e-mail da administração da Escola Lumen
+   - `ADMIN_INITIAL_PASSWORD` — senha provisória do primeiro acesso (marque como *Sensitive*); a troca é obrigatória no primeiro login
    - `ANTHROPIC_API_KEY` — chave criada em console.anthropic.com (marque como *Sensitive*)
    - `SUPPORT_CONTACT` — ex.: `WhatsApp (22) 9xxxx-xxxx`
 3. **Deployments → ⋯ no último → Redeploy.** As tabelas do banco são criadas sozinhas.
-4. Abra `https://SEU-DOMINIO/admin`, entre com ADMIN_EMAIL/ADMIN_PASSWORD e cadastre o primeiro cliente.
+4. Abra `https://SEU-DOMINIO/admin`, entre com o ADMIN_EMAIL e a senha provisória, crie a senha definitiva e cadastre o primeiro cliente.
 
 ## Como funciona a venda
 - No /admin você cria a conta (nome, e-mail, plano de 7/30/90/365 dias). Aparece uma **senha provisória** e um botão **Copiar mensagem** pronto para mandar no WhatsApp.

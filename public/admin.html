@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Clientes · Lumen Star Kids</title>
+<title>Administração · Lumen Star Kids</title>
 <link rel="icon" href="/icons/icon-192.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
@@ -41,7 +41,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px
 <body>
 <header><div class="wrap bar">
  <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#13285a"/><path d="M15 3 L17.4 12.6 L27 15 L17.4 17.4 L15 27 L12.6 17.4 L3 15 L12.6 12.6Z" fill="#d9a93a"/></svg>
- <b>Stella Maris Technology</b><span>· Lumen Star Kids · Clientes</span><span class="sp"></span>
+ <b>Escola Lumen</b><span>· Lumen Star Kids · Administração</span><span class="sp"></span>
+ <button class="btn ghost hidden" id="chpw" style="color:#fff;border-color:#fff4">Trocar senha</button>
  <button class="btn ghost hidden" id="out" style="color:#fff;border-color:#fff4">Sair</button>
 </div></header>
 <main class="wrap" id="main"></main>
@@ -51,16 +52,25 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let USERS=[],filter='';
 async function api(path,opts={}){const r=await fetch(path,{method:opts.method||'GET',headers:opts.body?{'content-type':'application/json'}:{},body:opts.body?JSON.stringify(opts.body):undefined,cache:'no-store'});let j={};try{j=await r.json()}catch{}
- if(!r.ok){if((r.status===401||r.status===403)&&!opts.login){loginView(r.status===401&&j.error?.code==='replaced'?'Você entrou no painel em outro aparelho.':'');throw new Error('auth')}throw new Error(j.error?.message||'Erro. Tente de novo.')}return j}
+ if(!r.ok){if(j.error?.code==='must_change_password'&&!opts.login){pwView(true);throw new Error('auth')}if((r.status===401||r.status===403)&&!opts.login){loginView(r.status===401&&j.error?.code==='replaced'?'Você entrou no painel em outro aparelho.':'');throw new Error('auth')}throw new Error(j.error?.message||'Erro. Tente de novo.')}return j}
 const fmt=d=>d?new Date(d).toLocaleDateString('pt-BR'):'—';
 const ago=d=>{if(!d)return'';const m=Math.round((Date.now()-new Date(d))/6e4);return m<2?'agora':m<60?m+' min atrás':m<1440?Math.round(m/60)+' h atrás':Math.round(m/1440)+' dias atrás'};
 const device=ua=>!ua?'':/iphone|ipad/i.test(ua)?'iPhone/iPad':/android/i.test(ua)?'Android':/windows/i.test(ua)?'Windows':/mac os/i.test(ua)?'Mac':'Outro';
-function loginView(msg){$('out').classList.add('hidden');
- $('main').innerHTML=`<div class="card auth"><h1>Painel de clientes</h1><p class="mut">${msg?esc(msg):'Entre com o ADMIN_EMAIL e o ADMIN_PASSWORD configurados no Vercel.'}</p>
+function loginView(msg){$('out').classList.add('hidden');$('chpw').classList.add('hidden');
+ $('main').innerHTML=`<div class="card auth"><h1>Painel de clientes</h1><p class="mut">${msg?esc(msg):'Entre com o e-mail e a senha da administração.'}</p>
  <form id="lf"><label for="ae">E-mail</label><input id="ae" type="email" autocomplete="username" required><label for="ap" style="margin-top:10px">Senha</label><input id="ap" type="password" autocomplete="current-password" required>
  <p class="err" id="le" role="alert"></p><button class="btn gold" style="width:100%">Entrar</button></form></div>`;
- $('lf').onsubmit=async e=>{e.preventDefault();$('le').textContent='';try{await api('/api/admin/login',{method:'POST',body:{email:$('ae').value,password:$('ap').value},login:true});load()}catch(er){$('le').textContent=er.message}}}
-async function load(){try{USERS=(await api('/api/admin/users')).users}catch{return}$('out').classList.remove('hidden');view()}
+ $('lf').onsubmit=async e=>{e.preventDefault();$('le').textContent='';try{const j=await api('/api/admin/login',{method:'POST',body:{email:$('ae').value,password:$('ap').value},login:true});if(j.mustChangePwd)pwView(true);else load()}catch(er){$('le').textContent=er.message}}}
+function pwView(first){$('out').classList.remove('hidden');
+ $('main').innerHTML=`<div class="card auth"><h1>${first?'Crie sua senha':'Trocar senha'}</h1><p class="mut">${first?'Primeiro acesso: por segurança, troque a senha provisória antes de continuar. ':''}Use 8 caracteres ou mais, com letras e números.</p>
+ <form id="pf"><label for="p0">Senha atual${first?' (a provisória)':''}</label><input id="p0" type="password" autocomplete="current-password" required>
+ <label for="p1" style="margin-top:10px">Nova senha</label><input id="p1" type="password" autocomplete="new-password" required minlength="8">
+ <label for="p2" style="margin-top:10px">Repita a nova senha</label><input id="p2" type="password" autocomplete="new-password" required minlength="8">
+ <p class="err" id="pe" role="alert"></p><button class="btn gold" style="width:100%">Salvar nova senha</button></form>${first?'':'<p><button class="btn ghost" id="pb">Voltar</button></p>'}</div>`;
+ if(!first)$('pb').onclick=()=>view();
+ $('pf').onsubmit=async e=>{e.preventDefault();$('pe').textContent='';if($('p1').value!==$('p2').value){$('pe').textContent='As senhas novas não são iguais.';return}
+  try{await api('/api/auth/password',{method:'POST',body:{current:$('p0').value,password:$('p1').value},login:true});load()}catch(er){$('pe').textContent=er.message}}}
+async function load(){try{USERS=(await api('/api/admin/users')).users}catch{return}$('out').classList.remove('hidden');$('chpw').classList.remove('hidden');view()}
 function status(u){if(!u.active)return'<span class="tag t-bad">Bloqueada</span>';if(u.planUntil&&new Date(u.planUntil)<new Date())return'<span class="tag t-bad">Plano vencido</span>';
  if(u.planUntil&&new Date(u.planUntil)-new Date()<7*864e5)return'<span class="tag t-warn">Vence em breve</span>';return'<span class="tag t-ok">Ativa</span>'}
 function view(created){
@@ -93,7 +103,7 @@ function view(created){
  </tbody></table></div>`;
  $('nf').onsubmit=async e=>{e.preventDefault();$('ne2').textContent='';try{const j=await api('/api/admin/users',{method:'POST',body:{name:$('nn').value,email:$('ne').value,days:+$('nd').value,notes:$('no').value}});USERS.unshift(j.user);view({title:'Conta criada',user:j.user,pw:j.tempPassword})}catch(er){if(er.message!=='auth')$('ne2').textContent=er.message}};
  $('fl').oninput=e=>{filter=e.target.value.toLowerCase();const p=e.target.selectionStart;view();$('fl').focus();$('fl').setSelectionRange(p,p)};
- if(created)$('copy').onclick=()=>{navigator.clipboard.writeText(`Olá, ${created.user.name}! Seu acesso ao Lumen Star Kids está pronto.\n\nEndereço: ${location.origin}\nE-mail: ${created.user.email}\nSenha provisória: ${created.pw}\n\nNo primeiro acesso você vai criar sua própria senha. Para instalar no celular, abra o endereço e toque em "Instalar app" (no iPhone: Compartilhar > Adicionar à Tela de Início).\n\nStella Maris Technology`).then(()=>{$('copy').textContent='Copiado!'})};
+ if(created)$('copy').onclick=()=>{navigator.clipboard.writeText(`Olá, ${created.user.name}! Seu acesso ao Lumen Star Kids está pronto.\n\nEndereço: ${location.origin}\nE-mail: ${created.user.email}\nSenha provisória: ${created.pw}\n\nNo primeiro acesso você vai criar sua própria senha. Para instalar no celular, abra o endereço e toque em "Instalar app" (no iPhone: Compartilhar > Adicionar à Tela de Início).\n\nEscola Lumen`).then(()=>{$('copy').textContent='Copiado!'})};
 }
 async function act(id,action,extra={}){const u=USERS.find(x=>x.id===id);
  try{const j=await api('/api/admin/users/'+encodeURIComponent(id),{method:'PATCH',body:{action,...extra}});Object.assign(u,j.user);view(j.tempPassword?{title:'Senha redefinida',user:j.user,pw:j.tempPassword}:null)}catch(er){if(er.message!=='auth')alertBox(er.message)}}
@@ -104,6 +114,7 @@ document.addEventListener('click',async e=>{
   try{await api('/api/admin/users/'+encodeURIComponent(d.dataset.del),{method:'DELETE'});USERS=USERS.filter(u=>u.id!==d.dataset.del);view()}catch(er){if(er.message!=='auth')alertBox(er.message)}}
 });
 document.addEventListener('change',e=>{const r=e.target.dataset.renew;if(r&&e.target.value)act(r,'renew',{days:+e.target.value})});
+$('chpw').onclick=()=>pwView(false);
 $('out').onclick=async()=>{try{await api('/api/auth/logout',{method:'POST',body:{}})}catch{}loginView('')};
 load().catch(()=>{});
 }

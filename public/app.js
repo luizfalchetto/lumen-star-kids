@@ -1,4 +1,4 @@
-// Lumen Star Kids — Stella Maris Technology
+// Lumen Star Kids — Escola Lumen · desenvolvido por Stella Maris Technology
 {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,9 +9,9 @@ const AVATARS = ['🐬', '🐢', '🐙', '🦄', '🐼', '🦊', '🐸', '🦁',
 const CHEERS = ['Great job!', 'Awesome!', 'Super!', 'Well done!', 'Yay!', 'Fantastic!'];
 const REASONS = {
   replaced: 'Sua conta foi aberta em outro aparelho. Por segurança, ela só pode ficar aberta em um aparelho por vez.',
-  admin_logout: 'Sua sessão foi encerrada pela Stella Maris Technology. Entre de novo.',
+  admin_logout: 'Sua sessão foi encerrada pela Escola Lumen. Entre de novo.',
   password_reset: 'Sua senha foi redefinida. Entre com a nova senha que você recebeu.',
-  blocked: 'Esta conta está bloqueada. Fale com a Stella Maris Technology.',
+  blocked: 'Esta conta está bloqueada. Fale com a Escola Lumen.',
   expired: 'Sua sessão expirou. Entre de novo.',
   logout: '',
 };
@@ -126,7 +126,7 @@ function micStart(btn, cb) {
 function showLogin(reason) {
   ME = null; KIDS = []; current = null; renderHero();
   $('app').innerHTML = `<div class="card auth"><h2>Entrar</h2>
-  ${reason ? `<div class="banner" role="alert">${esc(reason)}</div>` : '<p class="pt">Use o e-mail e a senha que você recebeu da Stella Maris Technology.</p>'}
+  ${reason ? `<div class="banner" role="alert">${esc(reason)}</div>` : '<p class="pt">Use o e-mail e a senha que você recebeu da Escola Lumen.</p>'}
   <form id="loginForm"><label class="lb" for="le">E-mail</label><input type="email" id="le" autocomplete="username" required>
   <label class="lb" for="lp">Senha</label><input type="password" id="lp" autocomplete="current-password" required>
   <div class="err" id="lerr" role="alert"></div><button class="btn" type="submit" style="width:100%">Entrar</button></form>
@@ -154,7 +154,7 @@ function showChangePwd(first) {
 function showExpired() {
   renderHero();
   $('app').innerHTML = `<div class="card auth center"><div class="big-emoji">⏳</div><h2>Seu plano terminou</h2>
-  <p class="pt">O progresso das crianças continua guardado. Para renovar, fale com a Stella Maris Technology${support ? ': <b>' + esc(support) + '</b>' : '.'}</p>
+  <p class="pt">O progresso das crianças continua guardado. Para renovar, fale com a Escola Lumen${support ? ': <b>' + esc(support) + '</b>' : '.'}</p>
   <button class="btn ghost" data-act="logout">Sair da conta</button></div>`;
 }
 function sessionLost(code) {

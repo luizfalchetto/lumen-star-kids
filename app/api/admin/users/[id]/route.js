@@ -1,12 +1,12 @@
-import { route, readJson, requireUser, json, tempPassword, hashPassword } from '../../../../../lib/auth.js';
+import { route, readJson, json, tempPassword, hashPassword } from '../../../../../lib/auth.js';
 import { q, one } from '../../../../../lib/db.js';
-import { adminUser, LIST_SQL, addDays } from '../../../../../lib/admin.js';
+import { adminUser, LIST_SQL, addDays, requireAdmin } from '../../../../../lib/admin.js';
 
 const notFound = () => { throw Object.assign(new Error('not_found'), { status: 404, userMessage: 'Conta não encontrada.' }); };
 const kick = (id, why) => q(`UPDATE sessions SET revoked_at = now(), revoke_reason = $2 WHERE user_id = $1 AND revoked_at IS NULL`, [id, why]);
 
 export const PATCH = route(async (req, { params }) => {
-  await requireUser('ADMIN');
+  await requireAdmin();
   const { id } = await params;
   const u = await one(`SELECT * FROM users WHERE id = $1 AND role = 'CLIENT'`, [id]);
   if (!u) notFound();
@@ -43,7 +43,7 @@ export const PATCH = route(async (req, { params }) => {
 });
 
 export const DELETE = route(async (req, { params }) => {
-  await requireUser('ADMIN');
+  await requireAdmin();
   const { id } = await params;
   const r = await q(`DELETE FROM users WHERE id = $1 AND role = 'CLIENT' RETURNING id`, [id]);
   if (!r.length) notFound();

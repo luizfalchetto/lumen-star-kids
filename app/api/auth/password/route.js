@@ -8,6 +8,9 @@ export const POST = route(async (req) => {
   if (!(await bcrypt.compare(String(b.current || ''), u.password_hash))) {
     throw Object.assign(new Error('wrong_password'), { status: 400, userMessage: 'A senha atual está errada.' });
   }
+  if (String(b.password || '') === String(b.current || '')) {
+    throw Object.assign(new Error('same_password'), { status: 400, userMessage: 'A nova senha precisa ser diferente da atual.' });
+  }
   if (!validPassword(b.password)) {
     throw Object.assign(new Error('weak_password'), { status: 400, userMessage: 'A nova senha precisa ter 8 caracteres ou mais, com letras e números.' });
   }
