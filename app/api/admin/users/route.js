@@ -1,0 +1,26 @@
+import { route, readJson, requireUser, json, newId, tempPassword, hashPassword, validEmail } from '../../../../lib/auth.js';
+import { q, one } from '../../../../lib/db.js';
+import { adminUser, LIST_SQL, addDays } from '../../../../lib/admin.js';
+
+export const GET = route(async () => {
+  await requireUser('ADMIN');
+  const rows = await q(`${LIST_SQL} ORDER BY u.created_at DESC`);
+  return json({ users: rows.map(adminUser) });
+});
+
+export const POST = route(async (req) => {
+  await requireUser('ADMIN');
+  const b = await readJson(req);
+  const email = String(b.email || '').trim().toLowerCase();
+  const name = String(b.name || '').trim().slice(0, 80);
+  if (!name) throw Object.assign(new Error('name'), { status: 400, userMessage: 'Informe o nome do responsável.' });
+  if (!validEmail(email)) throw Object.assign(new Error('email'), { status: 400, userMessage: 'E-mail inválido.' });
+  if (await one(`SELECT 1 FROM users WHERE email = $1`, [email])) throw Object.assign(new Error('exists'), { status: 409, userMessage: 'Já existe uma conta com este e-mail.' });
+  const days = Math.max(1, Math.min(3650, Number(b.days) || 30));
+  const pw = tempPassword();
+  const id = newId();
+  await q(`INSERT INTO users (id, email, name, password_hash, role, plan_until, notes) VALUES ($1,$2,$3,$4,'CLIENT',$5,$6)`,
+    [id, email, name, await hashPassword(pw), addDays(null, days), String(b.notes || '').slice(0, 300) || null]);
+  const row = await one(`${LIST_SQL} AND u.id = $1`, [id]);
+  return json({ user: adminUser(row), tempPassword: pw }, 201);
+});

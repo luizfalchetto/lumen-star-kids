@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Clientes · Lumen Star Kids</title>
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fa,#070d1c);--card:light-dark(#fff,#0f1a33);--ink:light-dark(#0b1530,#e8ecf6);--mut:light-dark(#56617a,#9aa6c2);--line:light-dark(#dfe4ee,#1f2b4a);--navy:#0b1a3a;--gold:#d9a93a;--ok:light-dark(#137a4a,#4fd08f);--bad:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Instrument Sans",system-ui,sans-serif}
+h1,h2{font-family:"Sofia Sans Condensed",sans-serif;margin:0;line-height:1.05}
+h1{font-size:30px}h2{font-size:22px;margin-bottom:12px}
+header{background:var(--navy);color:#fff}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(3vw,14px)}
+.bar{display:flex;align-items:center;gap:10px;padding:12px 0;flex-wrap:wrap}.bar .sp{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+label{font-weight:600;font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
+input,select,textarea{width:100%;font:16px "Instrument Sans";color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 14px;border-radius:10px;border:0;background:var(--navy);color:#fff;font:600 14px "Instrument Sans";cursor:pointer;white-space:nowrap}
+:root:not([data-theme=light]) .btn{background:light-dark(var(--navy),var(--gold));color:light-dark(#fff,#0b1530)}
+.btn.gold{background:var(--gold);color:#0b1530}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.bad{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.stats{display:flex;gap:10px 28px;flex-wrap:wrap}.stats b{font-family:"Sofia Sans Condensed";font-size:34px;display:block;line-height:1}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--mut);font-weight:600}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
+.t-ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}.t-bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}.t-warn{background:color-mix(in srgb,var(--gold) 25%,transparent)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{min-height:34px;padding:0 10px;font-size:13px}
+.mut{color:var(--mut);font-size:13px}
+.pw{font:700 20px ui-monospace,monospace;letter-spacing:1px;background:var(--bg);padding:10px 14px;border-radius:10px;display:inline-block;user-select:all}
+.err{color:var(--bad);font-weight:700;min-height:20px}
+.hidden{display:none!important}
+.auth{max-width:420px;margin:40px auto}
+@media(max-width:760px){thead{display:none}tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}td{border:0;padding:3px 0}td[data-l]::before{content:attr(data-l)': ';color:var(--mut);font-size:12px}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+ <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#13285a"/><path d="M15 3 L17.4 12.6 L27 15 L17.4 17.4 L15 27 L12.6 17.4 L3 15 L12.6 12.6Z" fill="#d9a93a"/></svg>
+ <b>Stella Maris Technology</b><span>· Lumen Star Kids · Clientes</span><span class="sp"></span>
+ <button class="btn ghost hidden" id="out" style="color:#fff;border-color:#fff4">Sair</button>
+</div></header>
+<main class="wrap" id="main"></main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let USERS=[],filter='';
+async function api(path,opts={}){const r=await fetch(path,{method:opts.method||'GET',headers:opts.body?{'content-type':'application/json'}:{},body:opts.body?JSON.stringify(opts.body):undefined,cache:'no-store'});let j={};try{j=await r.json()}catch{}
+ if(!r.ok){if((r.status===401||r.status===403)&&!opts.login){loginView(r.status===401&&j.error?.code==='replaced'?'Você entrou no painel em outro aparelho.':'');throw new Error('auth')}throw new Error(j.error?.message||'Erro. Tente de novo.')}return j}
+const fmt=d=>d?new Date(d).toLocaleDateString('pt-BR'):'—';
+const ago=d=>{if(!d)return'';const m=Math.round((Date.now()-new Date(d))/6e4);return m<2?'agora':m<60?m+' min atrás':m<1440?Math.round(m/60)+' h atrás':Math.round(m/1440)+' dias atrás'};
+const device=ua=>!ua?'':/iphone|ipad/i.test(ua)?'iPhone/iPad':/android/i.test(ua)?'Android':/windows/i.test(ua)?'Windows':/mac os/i.test(ua)?'Mac':'Outro';
+function loginView(msg){$('out').classList.add('hidden');
+ $('main').innerHTML=`<div class="card auth"><h1>Painel de clientes</h1><p class="mut">${msg?esc(msg):'Entre com o ADMIN_EMAIL e o ADMIN_PASSWORD configurados no Vercel.'}</p>
+ <form id="lf"><label for="ae">E-mail</label><input id="ae" type="email" autocomplete="username" required><label for="ap" style="margin-top:10px">Senha</label><input id="ap" type="password" autocomplete="current-password" required>
+ <p class="err" id="le" role="alert"></p><button class="btn gold" style="width:100%">Entrar</button></form></div>`;
+ $('lf').onsubmit=async e=>{e.preventDefault();$('le').textContent='';try{await api('/api/admin/login',{method:'POST',body:{email:$('ae').value,password:$('ap').value},login:true});load()}catch(er){$('le').textContent=er.message}}}
+async function load(){try{USERS=(await api('/api/admin/users')).users}catch{return}$('out').classList.remove('hidden');view()}
+function status(u){if(!u.active)return'<span class="tag t-bad">Bloqueada</span>';if(u.planUntil&&new Date(u.planUntil)<new Date())return'<span class="tag t-bad">Plano vencido</span>';
+ if(u.planUntil&&new Date(u.planUntil)-new Date()<7*864e5)return'<span class="tag t-warn">Vence em breve</span>';return'<span class="tag t-ok">Ativa</span>'}
+function view(created){
+ const now=Date.now(),active=USERS.filter(u=>u.active&&(!u.planUntil||new Date(u.planUntil)>now)).length,online=USERS.filter(u=>u.session&&now-new Date(u.session.lastSeen)<5*6e4).length,soon=USERS.filter(u=>u.active&&u.planUntil&&new Date(u.planUntil)>now&&new Date(u.planUntil)-now<7*864e5).length;
+ const list=USERS.filter(u=>!filter||(u.name+' '+u.email).toLowerCase().includes(filter));
+ $('main').innerHTML=`
+ <div class="card"><div class="stats"><div><b>${USERS.length}</b><span class="mut">contas</span></div><div><b>${active}</b><span class="mut">ativas</span></div><div><b>${soon}</b><span class="mut">vencem em 7 dias</span></div><div><b>${online}</b><span class="mut">usando agora</span></div></div></div>
+ ${created?`<div class="card" style="border-color:var(--gold)" role="status"><h2>${esc(created.title)}</h2><p>Envie estes dados ao responsável <b>${esc(created.user.name)}</b>. A senha aparece só agora; no primeiro acesso ele cria uma senha própria.</p>
+  <p>Endereço: <b>${esc(location.origin)}</b><br>E-mail: <b>${esc(created.user.email)}</b><br>Senha provisória: <span class="pw">${esc(created.pw)}</span></p>
+  <button class="btn ghost" id="copy">Copiar mensagem</button></div>`:''}
+ <div class="card"><h2>Cadastrar cliente</h2><form id="nf" class="grid">
+  <div><label for="nn">Nome do responsável</label><input id="nn" required maxlength="80"></div>
+  <div><label for="ne">E-mail</label><input id="ne" type="email" required maxlength="160"></div>
+  <div><label for="nd">Plano</label><select id="nd"><option value="7">Teste · 7 dias</option><option value="30" selected>Mensal · 30 dias</option><option value="90">Trimestral · 90 dias</option><option value="365">Anual · 365 dias</option></select></div>
+  <div><label for="no">Observação (opcional)</label><input id="no" maxlength="300" placeholder="Ex.: pagou via Pix"></div>
+  <div><button class="btn gold" style="width:100%">Criar conta</button></div></form><p class="err" id="ne2" role="alert"></p></div>
+ <div class="card"><div class="bar" style="padding:0 0 8px"><h2 style="margin:0">Clientes</h2><span class="sp"></span><input id="fl" placeholder="Buscar nome ou e-mail" style="max-width:260px" value="${esc(filter)}"></div>
+ <table><thead><tr><th>Cliente</th><th>Situação</th><th>Plano até</th><th>Sessão</th><th>Perfis</th><th>Ações</th></tr></thead><tbody>
+ ${list.map(u=>`<tr><td><b>${esc(u.name)}</b><div class="mut">${esc(u.email)}</div>${u.notes?`<div class="mut">${esc(u.notes)}</div>`:''}</td>
+  <td data-l="Situação">${status(u)}${u.mustChangePwd?'<div class="mut">Ainda não trocou a senha</div>':''}</td>
+  <td data-l="Plano até">${fmt(u.planUntil)}</td>
+  <td data-l="Sessão">${u.session?`${esc(device(u.session.device))} · ${ago(u.session.lastSeen)}`:'<span class="mut">desconectado</span>'}</td>
+  <td data-l="Perfis">${u.kids} · IA hoje: ${u.aiToday}</td>
+  <td><div class="acts">
+   <select data-renew="${esc(u.id)}" aria-label="Renovar plano"><option value="">Renovar…</option><option value="30">+30 dias</option><option value="90">+90 dias</option><option value="365">+365 dias</option></select>
+   ${u.session?`<button class="btn ghost" data-a="logout" data-id="${esc(u.id)}">Derrubar sessão</button>`:''}
+   <button class="btn ghost" data-a="reset" data-id="${esc(u.id)}">Nova senha</button>
+   ${u.active?`<button class="btn ghost" data-a="block" data-id="${esc(u.id)}">Bloquear</button>`:`<button class="btn ghost" data-a="unblock" data-id="${esc(u.id)}">Desbloquear</button>`}
+   <button class="btn bad" data-del="${esc(u.id)}">Excluir</button></div></td></tr>`).join('')||'<tr><td colspan="6" class="mut">Nenhum cliente ainda.</td></tr>'}
+ </tbody></table></div>`;
+ $('nf').onsubmit=async e=>{e.preventDefault();$('ne2').textContent='';try{const j=await api('/api/admin/users',{method:'POST',body:{name:$('nn').value,email:$('ne').value,days:+$('nd').value,notes:$('no').value}});USERS.unshift(j.user);view({title:'Conta criada',user:j.user,pw:j.tempPassword})}catch(er){if(er.message!=='auth')$('ne2').textContent=er.message}};
+ $('fl').oninput=e=>{filter=e.target.value.toLowerCase();const p=e.target.selectionStart;view();$('fl').focus();$('fl').setSelectionRange(p,p)};
+ if(created)$('copy').onclick=()=>{navigator.clipboard.writeText(`Olá, ${created.user.name}! Seu acesso ao Lumen Star Kids está pronto.\n\nEndereço: ${location.origin}\nE-mail: ${created.user.email}\nSenha provisória: ${created.pw}\n\nNo primeiro acesso você vai criar sua própria senha. Para instalar no celular, abra o endereço e toque em "Instalar app" (no iPhone: Compartilhar > Adicionar à Tela de Início).\n\nStella Maris Technology`).then(()=>{$('copy').textContent='Copiado!'})};
+}
+async function act(id,action,extra={}){const u=USERS.find(x=>x.id===id);
+ try{const j=await api('/api/admin/users/'+encodeURIComponent(id),{method:'PATCH',body:{action,...extra}});Object.assign(u,j.user);view(j.tempPassword?{title:'Senha redefinida',user:j.user,pw:j.tempPassword}:null)}catch(er){if(er.message!=='auth')alertBox(er.message)}}
+function alertBox(m){const d=document.createElement('div');d.className='card';d.setAttribute('role','alert');d.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9;border-color:var(--bad)';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),4000)}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-a]');if(b){if(b.dataset.a==='block'&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmar bloqueio';return}if(b.dataset.a==='reset'&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmar nova senha';return}act(b.dataset.id,b.dataset.a);return}
+ const d=e.target.closest('[data-del]');if(d){if(!d.dataset.ok){d.dataset.ok=1;d.textContent='Excluir conta e dados das crianças?';return}
+  try{await api('/api/admin/users/'+encodeURIComponent(d.dataset.del),{method:'DELETE'});USERS=USERS.filter(u=>u.id!==d.dataset.del);view()}catch(er){if(er.message!=='auth')alertBox(er.message)}}
+});
+document.addEventListener('change',e=>{const r=e.target.dataset.renew;if(r&&e.target.value)act(r,'renew',{days:+e.target.value})});
+$('out').onclick=async()=>{try{await api('/api/auth/logout',{method:'POST',body:{}})}catch{}loginView('')};
+load().catch(()=>{});
+}
+</script>
+</body>
+</html>
